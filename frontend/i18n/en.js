@@ -11,7 +11,7 @@ texts.en = {
   aboutSplit: "Writes each title of a multi-title file (SuperNSP or SuperXCI) to a file of its own.",
   aboutPack: "Merges a game, its update and its DLC into one multi-title file (SuperNSP): an NSP, uncompressed, when they are all NSP; an NSZ when one of them is an NSZ. Of a title given twice the newest is kept: add a SuperNSP and a newer update to get it updated. With an XCI among them, its updates and DLC go into the game card: an XCI with everything. A dump folder (base, updates and dlc, as OunceCake writes them) becomes a NUP, without keys.",
   aboutInfo: "The titles a file holds, how it is stored and what it works with.",
-  aboutFat32: "Files bigger than a microSD card in FAT32 holds (4 GB) become a folder of parts that the console reads as one file; and files in parts become one file again. Each new copy is checked against the original.",
+  aboutFat32: "Files bigger than a microSD card in FAT32 holds (4 GB) become a folder of parts that the console reads as one file; and files in parts become one file again. Each new copy is checked against the original. A NUP too: nx2-flow and NX2 BreRun read its folder of parts as one game.",
   aboutRename: "Gives each file a name from what it holds: the name of the game, its title ID and its version. Check the new names in the list before renaming.",
   addFiles: "Add files", addFolder: "Add folder", clear: "Clear list", dropHere: "Drop files or folders here", orChoose: "or choose them",
   compression: "Compression", result: "New files", advanced: "Advanced",

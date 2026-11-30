@@ -11,7 +11,7 @@ texts.nl = {
   aboutSplit: "Schrijft elke titel van een bestand met meerdere titels (SuperNSP of SuperXCI) naar een eigen bestand.",
   aboutPack: "Voegt een spel, zijn update en zijn DLC samen in één bestand met meerdere titels (SuperNSP): een ongecomprimeerde NSP als ze allemaal NSP zijn; een NSZ als er een NSZ bij zit. Komt een titel twee keer voor, dan blijft de nieuwste: voeg een SuperNSP en een nieuwere update toe om hem bij te werken. Met een XCI erbij gaan zijn updates en DLC in de spelkaart: een XCI met alles. Een dumpmap (base, updates en dlc, zoals OunceCake ze schrijft) wordt een NUP, zonder sleutels.",
   aboutInfo: "De titels van een bestand, hoe het is opgeslagen en waarmee het werkt.",
-  aboutFat32: "Bestanden die groter zijn dan een microSD in FAT32 toelaat (4 GB) worden een map met delen die de console als één bestand leest; en bestanden in delen worden weer één bestand. Elke nieuwe kopie wordt met het origineel gecontroleerd.",
+  aboutFat32: "Bestanden die groter zijn dan een microSD in FAT32 toelaat (4 GB) worden een map met delen die de console als één bestand leest; en bestanden in delen worden weer één bestand. Elke nieuwe kopie wordt met het origineel gecontroleerd. Ook een NUP: nx2-flow en NX2 BreRun lezen de map met delen als één spel.",
   aboutRename: "Geeft elk bestand een naam naar wat het bevat: de naam van het spel, de titel-ID en de versie. Bekijk de nieuwe namen in de lijst voordat je hernoemt.",
   addFiles: "Bestanden toevoegen", addFolder: "Map toevoegen", clear: "Lijst leegmaken", dropHere: "Sleep hier bestanden of mappen naartoe", orChoose: "of kies ze",
   compression: "Compressie", result: "Nieuwe bestanden", advanced: "Geavanceerd",
