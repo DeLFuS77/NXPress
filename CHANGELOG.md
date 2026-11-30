@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.34
+
+### Improvements
+
+- FAT32: the help says that nx2-flow and NX2 BreRun read a NUP split into a folder of parts as one game
+
 ## 1.7.33
 
 ### Improvements

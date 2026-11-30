@@ -11,7 +11,7 @@ texts.zh = {
   aboutSplit: "把多标题文件（SuperNSP 或 SuperXCI）中的每个标题写成单独的文件。",
   aboutPack: "把游戏、更新和 DLC 合并为一个多标题文件（SuperNSP）：全部是 NSP 时得到未压缩的 NSP；其中有 NSZ 时得到 NSZ。同一标题出现两次时保留较新的：加入 SuperNSP 和较新的更新即可更新它。其中有 XCI 时，更新和 DLC 会放进卡带：得到包含一切的 XCI。 转储文件夹（OunceCake 写出的 base、updates 和 dlc）可在无需密钥的情况下打包为 NUP。",
   aboutInfo: "文件包含的标题、存储方式以及兼容的工具。",
-  aboutFat32: "大于 FAT32 microSD 能容纳（4 GB）的文件会变成一个分片文件夹，主机把它当作一个文件读取；分片的文件则重新合成一个。每个新副本都会与原文件比对。",
+  aboutFat32: "大于 FAT32 microSD 能容纳（4 GB）的文件会变成一个分片文件夹，主机把它当作一个文件读取；分片的文件则重新合成一个。每个新副本都会与原文件比对。 NUP 也可以：nx2-flow 和 NX2 BreRun 会把它的分片文件夹当作一个游戏读取。",
   aboutRename: "按内容给每个文件命名：游戏名、标题 ID 和版本。重命名前请在列表中确认新名称。",
   addFiles: "添加文件", addFolder: "添加文件夹", clear: "清空列表", dropHere: "将文件或文件夹拖到这里", orChoose: "或选择它们",
   compression: "压缩", result: "新文件", advanced: "高级",

@@ -11,7 +11,7 @@ texts.pt = {
   aboutSplit: "Grava cada título de um arquivo multititulo (SuperNSP ou SuperXCI) num arquivo próprio.",
   aboutPack: "Junta um jogo, a sua atualização e os seus DLC num só arquivo multititulo (SuperNSP): um NSP sem compressão se todos forem NSP; um NSZ se algum for NSZ. Se um título aparecer duas vezes, fica o mais recente: adicione um SuperNSP e uma atualização mais recente para atualizá-lo. Com um XCI entre eles, as suas atualizações e DLC vão para dentro do cartucho: um XCI com tudo. Uma pasta de dump (base, updates e dlc, como o OunceCake as escreve) vira um NUP, sem chaves.",
   aboutInfo: "Os títulos de um arquivo, como está guardado e com o que funciona.",
-  aboutFat32: "Arquivos maiores do que um microSD em FAT32 aceita (4 GB) viram uma pasta de partes que o console lê como um só arquivo; e arquivos em partes voltam a ser um só. Cada nova cópia é verificada com o original.",
+  aboutFat32: "Arquivos maiores do que um microSD em FAT32 aceita (4 GB) viram uma pasta de partes que o console lê como um só arquivo; e arquivos em partes voltam a ser um só. Cada nova cópia é verificada com o original. Também um NUP: o nx2-flow e o NX2 BreRun leem a pasta de partes como um só jogo.",
   aboutRename: "Dá a cada arquivo um nome de acordo com o conteúdo: o nome do jogo, o ID do título e a versão. Confira os nomes novos na lista antes de renomear.",
   addFiles: "Adicionar arquivos", addFolder: "Adicionar pasta", clear: "Limpar lista", dropHere: "Solte aqui arquivos ou pastas", orChoose: "ou escolha-os",
   compression: "Compressão", result: "Arquivos novos", advanced: "Avançado",
