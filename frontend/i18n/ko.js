@@ -11,7 +11,7 @@ texts.ko = {
   aboutSplit: "여러 타이틀이 든 파일(SuperNSP 또는 SuperXCI)의 각 타이틀을 별도 파일로 씁니다.",
   aboutPack: "게임, 업데이트, DLC를 하나의 다중 타이틀 파일(SuperNSP)로 합칩니다. 모두 NSP면 압축되지 않은 NSP, 하나라도 NSZ면 NSZ가 됩니다. 같은 타이틀이 두 번 있으면 최신 것이 남습니다. SuperNSP와 새 업데이트를 넣으면 갱신됩니다. XCI가 포함되면 업데이트와 DLC가 게임 카드 안으로 들어가 모든 것이 든 XCI가 됩니다. 덤프 폴더(OunceCake가 쓰는 base, updates, dlc)를 키 없이 NUP로 만들어요.",
   aboutInfo: "파일에 든 타이틀, 저장 방식, 호환되는 대상을 보여 줍니다.",
-  aboutFat32: "FAT32 microSD가 담을 수 있는 크기(4 GB)보다 큰 파일을, 기기가 하나의 파일로 읽는 조각 폴더로 만듭니다. 조각난 파일은 다시 하나로 합칩니다. 새 사본은 원본과 대조해 검증합니다.",
+  aboutFat32: "FAT32 microSD가 담을 수 있는 크기(4 GB)보다 큰 파일을, 기기가 하나의 파일로 읽는 조각 폴더로 만듭니다. 조각난 파일은 다시 하나로 합칩니다. 새 사본은 원본과 대조해 검증합니다. NUP도 됩니다. nx2-flow와 NX2 BreRun은 조각 폴더를 하나의 게임으로 읽습니다.",
   aboutRename: "내용에 따라 각 파일에 이름을 붙입니다: 게임 이름, 타이틀 ID, 버전. 바꾸기 전에 목록에서 새 이름을 확인하세요.",
   addFiles: "파일 추가", addFolder: "폴더 추가", clear: "목록 비우기", dropHere: "여기에 파일이나 폴더를 끌어다 놓으세요", orChoose: "또는 선택",
   compression: "압축", result: "새 파일", advanced: "고급",

@@ -125,6 +125,7 @@ nxpress --to-nx game.nup            pack a NUP or a dump folder into a .nx (NXFo
 nxpress --nup game.nx               pack a .nx into a NUP next to it
 nxpress -V game.nx                  check every file and block of a .nx, without keys
 nxpress --fat32 game.nsp            a file over 4 GB to a folder of parts for a FAT32 microSD (and back)
+nxpress --fat32 game.nup            the same for a NUP, read in parts by nx2-flow and NX2 BreRun
 nxpress --rename "{name} [{id}][v{version}]" games   rename files by what they hold
 nxpress -C --watch -o out inbox     compress every new file copied into inbox, until Ctrl+C
 nxpress -C --low-priority games     compress at low priority, so the computer stays responsive
