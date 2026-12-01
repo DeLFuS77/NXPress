@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.35
+
+### Improvements
+
+- NUP files stored with LZ4B compression (codec 2), as nx2-flow makes them, are read and verified, with a note that
+  Eglantine and Lichii do not open them yet
+
 ## 1.7.34
 
 ### Improvements
