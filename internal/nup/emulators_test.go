@@ -130,7 +130,7 @@ func TestEmulatorsRefuseWhatNXPressRefuses(t *testing.T) {
 	for name, change := range map[string]func(nup []byte){
 		"flags":       func(nup []byte) { nup[0x4C] = 1 },
 		"unaligned":   func(nup []byte) { setFile(nup, 3, 0, func(record []byte) { record[0x10]++ }) },
-		"codec":       func(nup []byte) { setFile(nup, 3, 0, func(record []byte) { record[0x40] = 2 }) },
+		"codec":       func(nup []byte) { setFile(nup, 3, 0, func(record []byte) { record[0x40] = 3 }) },
 		"kind":        func(nup []byte) { nup[headerSize+tocHeadSize+0x18] = 9; testnup.Rehash(nup) },
 		"bad records": nil,
 	} {

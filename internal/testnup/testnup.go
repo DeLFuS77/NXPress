@@ -52,11 +52,13 @@ type Record struct {
 }
 
 // File is a file of a package, by its path in it ("romfs/Data/a.bin"), stored compressed with
-// zstd when Zstd is set.
+// zstd when Zstd is set. Stored, when set, is the data stored for it as it is, with Codec.
 type File struct {
-	Path string
-	Data []byte
-	Zstd bool
+	Path   string
+	Data   []byte
+	Zstd   bool
+	Stored []byte
+	Codec  byte
 }
 
 // Package is one package of a NUP.
@@ -118,10 +120,13 @@ func BuildWith(packages []Package, o Options) []byte {
 	// the trees: a root per package, its folders, then its files, in the order of their names
 	var dirs []*node
 	type fileRecord struct {
-		name  string
-		data  []byte
-		zstd  bool
-		index int
+		name string
+		data []byte
+		zstd bool
+		// the data stored as it is, with its codec
+		stored []byte
+		codec  byte
+		index  int
 	}
 	var files []fileRecord
 	roots := make([]*node, n)
@@ -142,7 +147,7 @@ func BuildWith(packages []Package, o Options) []byte {
 				at = next
 			}
 			at.children[parts[len(parts)-1]] = &node{name: parts[len(parts)-1], file: len(files)}
-			files = append(files, fileRecord{name: parts[len(parts)-1], data: file.Data, zstd: file.Zstd, index: len(files)})
+			files = append(files, fileRecord{name: parts[len(parts)-1], data: file.Data, zstd: file.Zstd, stored: file.Stored, codec: file.Codec, index: len(files)})
 		}
 	}
 	// folders numbered in the order of the tree, each package after the one before
@@ -218,13 +223,16 @@ func BuildWith(packages []Package, o Options) []byte {
 		if len(file.data) == 0 {
 			continue
 		}
-		hash := sha256.Sum256(append([]byte{boolByte(file.zstd)}, file.data...))
+		hash := sha256.Sum256(append(append([]byte{boolByte(file.zstd), file.codec}, file.stored...), file.data...))
 		if known, ok := seen[hash]; ok && o.Dedup {
 			extents[i] = known
 			continue
 		}
 		stored, codec := file.data, byte(0)
-		if file.zstd {
+		switch {
+		case file.stored != nil:
+			stored, codec = file.stored, file.codec
+		case file.zstd:
 			stored, codec = encoder.EncodeAll(file.data, nil), 1
 		}
 		for (blobOffset+blob.Len())%16 != 0 {

@@ -110,7 +110,7 @@ func sortedTags(localized map[string][]byte) []string {
 	return tags
 }
 
-// fileHead reads the first n bytes of a file of a NUP, decompressed when it is stored with zstd.
+// fileHead reads the first n bytes of a file of a NUP, decompressed when it is stored with zstd or LZ4B.
 func fileHead(file io.ReaderAt, f File, n int) ([]byte, error) {
 	data := io.Reader(io.NewSectionReader(file, int64(f.ExtentOffset), int64(f.ExtentSize)))
 	if f.Codec == CodecZstd {
@@ -120,6 +120,8 @@ func fileHead(file io.ReaderAt, f File, n int) ([]byte, error) {
 		}
 		defer decoder.Close()
 		data = decoder
+	} else if f.Codec == CodecLZ4B {
+		data = newLZ4BReader(data, f.Size, f.ExtentSize)
 	}
 	head := make([]byte, min(int64(n), int64(f.Size)))
 	if _, err := io.ReadFull(data, head); err != nil {

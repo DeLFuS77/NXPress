@@ -384,7 +384,7 @@ func readStretch(ctx context.Context, file io.ReaderAt, jobs []*extentJob, free 
 	return nil
 }
 
-// hasher is a worker: it hashes the data of a piece as it comes, decompressed for zstd, and when
+// hasher is a worker: it hashes the data of a piece as it comes, decompressed for zstd and LZ4B, and when
 // the piece has files to write (unpacking), writes it into each of them.
 type hasher struct {
 	free    chan []byte
@@ -441,6 +441,12 @@ func (h *hasher) check(f *feed) error {
 			// one byte more than the file has tells data that goes on past it
 			n, err = io.CopyBuffer(into, io.LimitReader(h.decoder, int64(job.size)+1), h.out)
 		}
+	} else if job.codec == CodecLZ4B {
+		if h.out == nil {
+			h.out = make([]byte, chunkSize)
+		}
+		// one byte more than the file has tells data that goes on past it
+		n, err = io.CopyBuffer(into, io.LimitReader(newLZ4BReader(source, job.size, job.stored), int64(job.size)+1), h.out)
 	} else {
 		n, err = source.hashAll(into)
 	}
@@ -451,6 +457,8 @@ func (h *hasher) check(f *feed) error {
 		return written.err
 	case f.failed != nil:
 		job.reason = fmt.Sprintf("its data cannot be read (%v)", f.failed)
+	case err != nil && job.codec == CodecLZ4B:
+		job.reason = fmt.Sprintf("its LZ4B data cannot be decompressed (%v)", err)
 	case err != nil:
 		job.reason = fmt.Sprintf("its zstd data cannot be decompressed (%v)", err)
 	case n > int64(job.size):
