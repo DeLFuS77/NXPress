@@ -225,7 +225,7 @@ func nupReport(path string, versions *titledb.Versions) (string, error) {
 		if file.Size == 0 {
 			continue
 		}
-		if file.Codec == nup.CodecZstd {
+		if file.Codec != nup.CodecRaw {
 			compressed++
 		} else {
 			raw++

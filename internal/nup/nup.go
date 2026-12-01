@@ -1,6 +1,7 @@
 // Package nup reads NUP files (github.com/a55uka/nup, version 1): containers of decrypted games
 // of the Switch and the Switch 2, a game with its updates and its DLC in one file, as plain
-// ExeFS and RomFS trees, each file stored raw or compressed with zstd, with its own SHA-256.
+// ExeFS and RomFS trees, each file stored raw, compressed with zstd or in LZ4 blocks (LZ4B), with
+// its own SHA-256.
 // Nothing in them is encrypted, so they are read and verified without the keys of the console.
 // NXPress shows and verifies them; it does not compress, convert or repack them.
 //
@@ -69,6 +70,8 @@ const (
 const (
 	CodecRaw  = 0
 	CodecZstd = 1
+	// independent LZ4 blocks with a table of where each starts (nx2-flow, docs/nup-lz4b.md)
+	CodecLZ4B = 2
 )
 
 // the types of the metadata of a package (TLV records)
@@ -253,7 +256,7 @@ func Read(r io.ReaderAt, size int64) (*Container, error) {
 	result := &Container{FileSize: size, Packages: make([]Package, 0, packageCount),
 		Dirs: make([]Dir, dirCount), Files: make([]File, fileCount), Children: make([]uint32, children)}
 	metaTotal := uint64(0)
-	codecFlags, placedEmpty := 0, 0
+	codecFlags, placedEmpty, lz4b := 0, 0, 0
 	for i := uint64(0); i < packageCount; i++ {
 		record := toc[tocHeadSize+i*packageSize:][:packageSize]
 		pkg := Package{
@@ -334,8 +337,14 @@ func Read(r io.ReaderAt, size int64) (*Container, error) {
 		file := File{Name: fileName, Size: le.Uint64(record[0x08:]), ExtentOffset: le.Uint64(record[0x10:]),
 			ExtentSize: le.Uint64(record[0x18:]), Codec: record[0x40]}
 		copy(file.Hash[:], record[0x20:0x40])
-		if file.Codec > CodecZstd {
+		if file.Codec > CodecLZ4B {
 			return nil, refused(fmt.Errorf("NUP file %q is stored with codec %d, which NUP version 1 does not have", fileName, file.Codec))
+		}
+		if file.Codec == CodecLZ4B {
+			lz4b++
+			if file.Size == 0 {
+				return nil, fmt.Errorf("NUP file %q of 0 bytes is stored with LZ4B, which only a file with data can be", fileName)
+			}
 		}
 		// a file of 0 bytes has no data; any other has its data in the data region, aligned
 		if file.Size > 0 {
@@ -348,6 +357,8 @@ func Read(r io.ReaderAt, size int64) (*Container, error) {
 				return nil, fmt.Errorf("NUP file %q is stored raw with %d bytes instead of %d", fileName, file.ExtentSize, file.Size)
 			case file.Codec == CodecZstd && file.ExtentSize == 0:
 				return nil, fmt.Errorf("NUP file %q has no data", fileName)
+			case file.Codec == CodecLZ4B && file.ExtentSize < lz4bHeadSize+16:
+				return nil, fmt.Errorf("NUP file %q has %d bytes of LZ4B data, less than its header and table", fileName, file.ExtentSize)
 			}
 		}
 		result.Files[i] = file
@@ -373,6 +384,9 @@ func Read(r io.ReaderAt, size int64) (*Container, error) {
 	}
 	if err := result.checkWalks(); err != nil {
 		return nil, err
+	}
+	if lz4b > 0 {
+		result.strict = append(result.strict, fmt.Sprintf("%s stored in LZ4 blocks (codec 2), which they do not read", countOf(lz4b, "file is", "files are")))
 	}
 	if codecFlags > 0 {
 		result.strict = append(result.strict, fmt.Sprintf("%s codec flags, which version 1 does not have", countOf(codecFlags, "file has", "files have")))
