@@ -12,6 +12,7 @@ import (
 
 	"github.com/DeLFuS77/NXPress/internal/cache"
 	"github.com/DeLFuS77/NXPress/internal/nup"
+	"github.com/DeLFuS77/NXPress/internal/nxpack"
 	"github.com/DeLFuS77/NXPress/internal/optimize"
 
 	"github.com/dtrunk90/switch-library-manager-web/switchfs"
@@ -197,27 +198,11 @@ func packEmu(ctx context.Context, o Options, files []string, next string, out Ou
 		return "", "", err
 	}
 	defer game.Close()
-	written := filepath.Join(work, strings.TrimSuffix(filepath.Base(name), extension)+".nup")
 	level := nupLevel
 	if o.LevelGiven {
 		level = o.Level
 	}
 	workers := nupWorkers(o)
-	packing := nup.PackOptions{Level: level, Workers: workers, Readers: workers}
-	if !o.NupZstdBig {
-		packing.RawOver = nup.RawBig
-	}
-	result, err := nup.PackFiles(ctx, game.Packages, filepath.Base(files[0]), written, packing, out.Progress(files[0], "Packaging"))
-	if err != nil {
-		return "", "", err
-	}
-	container, check, err := nup.Verify(ctx, written, workers, nupReaders(written, workers), out.Progress(files[0], "Verifying"))
-	if err != nil {
-		return "", "", fmt.Errorf("the new NUP cannot be read back: %w", err)
-	}
-	if len(check.Damaged) > 0 {
-		return "", "", fmt.Errorf("the new NUP does not read back whole: %d files are not what was packed", len(check.Damaged))
-	}
 	contents := []string{"the game"}
 	if len(game.Packages) > 1 && game.Packages[1].Source.Kind == nup.KindUpdate {
 		contents = append(contents, fmt.Sprintf("its update v%d", game.Version))
@@ -225,33 +210,81 @@ func packEmu(ctx context.Context, o Options, files []string, next string, out Ou
 	if game.Dlcs > 0 {
 		contents = append(contents, count(game.Dlcs, "DLC", "DLC"))
 	}
-	note := fmt.Sprintf("%s: %s in %s, %s → %s, every file checked by its SHA-256", strings.Join(contents, ", "),
-		count(result.Files, "file", "files"), count(len(result.Packages), "title", "titles"), size(result.Size), size(result.FileSize))
-	notes := []string{note}
+	var notes, tail []string
+	modules := 0
+	if o.PackNx {
+		// a .nx is written of the files of the game as they are read, not of a NUP unpacked into
+		// a folder: the code is checked as the check of a NUP reads it
+		code, err := nup.CheckPackedCode(ctx, game.Packages)
+		if err != nil {
+			return "", "", err
+		}
+		if len(code.Damaged) > 0 {
+			d := code.Damaged[0]
+			return "", "", fmt.Errorf("the code of the game is damaged: %s %s: %s", d.Package, d.Path, d.Reason)
+		}
+		modules = code.Modules
+		made, err := nxpack.FromPackages(game.Packages)
+		if err != nil {
+			return "", "", err
+		}
+		written := temporary(name)
+		if _, err := os.Lstat(written); err == nil {
+			return "", "", fmt.Errorf("%s, left by a work that stopped, is in the way: remove it first", written)
+		}
+		defer os.Remove(written)
+		result, err := nxpack.Write(ctx, written, []nxpack.Game{made}, nxpack.Options{Level: level, Workers: workers}, out.Progress(files[0], "Packaging"))
+		if err != nil {
+			return "", "", err
+		}
+		data, err := switchfs.OpenNxData(written)
+		if err == nil {
+			err = data.Verify(ctx, out.Progress(files[0], "Verifying"))
+			data.Close()
+		}
+		if err != nil {
+			return "", "", fmt.Errorf("the new .nx cannot be read back: %w", err)
+		}
+		notes = append(notes, fmt.Sprintf("%s: %s in %s, %s → %s, checked whole", strings.Join(contents, ", "),
+			count(result.Files, "file", "files"), count(len(made.Versions), "version", "versions"), size(result.Size), size(result.FileSize)))
+		if err := finish(o, written, name); err != nil {
+			return "", "", err
+		}
+	} else {
+		written := filepath.Join(work, strings.TrimSuffix(filepath.Base(name), extension)+".nup")
+		packing := nup.PackOptions{Level: level, Workers: workers, Readers: workers}
+		if !o.NupZstdBig {
+			packing.RawOver = nup.RawBig
+		}
+		result, err := nup.PackFiles(ctx, game.Packages, filepath.Base(files[0]), written, packing, out.Progress(files[0], "Packaging"))
+		if err != nil {
+			return "", "", err
+		}
+		container, check, err := nup.Verify(ctx, written, workers, nupReaders(written, workers), out.Progress(files[0], "Verifying"))
+		if err != nil {
+			return "", "", fmt.Errorf("the new NUP cannot be read back: %w", err)
+		}
+		if len(check.Damaged) > 0 {
+			return "", "", fmt.Errorf("the new NUP does not read back whole: %d files are not what was packed", len(check.Damaged))
+		}
+		modules = check.Modules
+		notes = append(notes, fmt.Sprintf("%s: %s in %s, %s → %s, every file checked by its SHA-256", strings.Join(contents, ", "),
+			count(result.Files, "file", "files"), count(len(result.Packages), "title", "titles"), size(result.Size), size(result.FileSize)))
+		tail = []string{emulatorsNote(container), nx2flowNote(len(container.Packages))}
+		if err := finish(o, written, name); err != nil {
+			return "", "", err
+		}
+	}
 	if game.Sparse {
 		notes = append(notes, "the game uses sparse storage: its update holds the whole game, as it plays it")
 	}
 	if game.OlderUpdates > 0 {
 		notes = append(notes, count(game.OlderUpdates, "older update", "older updates")+" left out: a NUP plays the newest")
 	}
-	if check.Modules > 0 {
-		notes = append(notes, modulesNote(check.Modules))
+	if modules > 0 {
+		notes = append(notes, modulesNote(modules))
 	}
-	if o.PackNx {
-		nx := o
-		nx.Output, nx.RmSource, nx.Overwrite = filepath.Dir(name), false, o.Overwrite
-		made, nxNote, err := packNx(ctx, written, nx, workers, out)
-		if err != nil {
-			return "", "", err
-		}
-		name = made
-		notes = append(notes, nxNote)
-	} else {
-		notes = append(notes, emulatorsNote(container), nx2flowNote(len(container.Packages)))
-		if err := finish(o, written, name); err != nil {
-			return "", "", err
-		}
-	}
+	notes = append(notes, tail...)
 	if changed > 0 {
 		return name, "", modified(joinNotes(append(notes, fmt.Sprintf("%d NCA changed by a tool: the %s holds the game as the tool left it", changed, strings.TrimPrefix(extension, ".")))...))
 	}

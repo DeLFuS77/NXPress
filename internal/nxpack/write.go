@@ -58,11 +58,21 @@ const (
 var castagnoli = crc32.MakeTable(crc32.Castagnoli)
 
 // File is a file of a version: its path in the tree ("exefs/main", folders apart with "/"), and
-// the file on disk it is read from.
+// the file on disk it is read from, or what opens it.
 type File struct {
 	Path   string
 	Source string
 	Size   int64
+	// opens its data, when it is not a file on disk (Source is "" then)
+	Open func() (io.ReadCloser, error)
+}
+
+// open opens the data of the file.
+func (f File) open() (io.ReadCloser, error) {
+	if f.Open != nil {
+		return f.Open()
+	}
+	return os.Open(f.Source)
 }
 
 // Snapshot is a version of a game, complete: the game, an update (with the files of the game it
@@ -227,11 +237,11 @@ func Write(ctx context.Context, out string, games []Game, o Options, progress fu
 	}
 	// opening a file costs more than reading it on some systems (a file just written is looked
 	// through first): the files ahead are opened at once while one is read
-	sources := make([]string, len(entries))
+	files := make([]File, len(entries))
 	for i, e := range entries {
-		sources[i] = e.f.Source
+		files[i] = e.f
 	}
-	opener := openAhead(sources, 4*workers)
+	opener := openAhead(files, 4*workers)
 	defer opener.stop()
 	for i, e := range entries {
 		source, err := opener.next(i)
@@ -368,14 +378,16 @@ type chunk struct {
 // addFile stores the blocks of a file and gives its record, the one of the same file at the same
 // path in another version of the game when it is the same.
 // addFile stores the file read from source, which it closes.
-func (w *writer) addFile(key string, f File, source *os.File) (int, error) {
+func (w *writer) addFile(key string, f File, source io.ReadCloser) (int, error) {
 	defer source.Close()
-	info, err := source.Stat()
-	if err != nil {
-		return 0, err
-	}
-	if info.Size() != f.Size {
-		return 0, fmt.Errorf("%s changed while it was read", f.Path)
+	if file, ok := source.(*os.File); ok {
+		info, err := file.Stat()
+		if err != nil {
+			return 0, err
+		}
+		if info.Size() != f.Size {
+			return 0, fmt.Errorf("%s changed while it was read", f.Path)
+		}
 	}
 	reader := bufio.NewReaderSize(source, 1<<20)
 	log2 := byte(bigChunk)

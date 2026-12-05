@@ -1,13 +1,13 @@
 package nxpack
 
 import (
-	"os"
+	"io"
 	"sync"
 )
 
 // opened is a file opened ahead, or why it could not be.
 type opened struct {
-	file *os.File
+	file io.ReadCloser
 	err  error
 }
 
@@ -20,33 +20,33 @@ type ahead struct {
 	taken   int
 }
 
-func openAhead(paths []string, window int) *ahead {
-	a := &ahead{slots: make([]chan opened, len(paths)), room: make(chan struct{}, max(1, window)), quit: make(chan struct{})}
+func openAhead(files []File, window int) *ahead {
+	a := &ahead{slots: make([]chan opened, len(files)), room: make(chan struct{}, max(1, window)), quit: make(chan struct{})}
 	for i := range a.slots {
 		a.slots[i] = make(chan opened, 1)
 	}
 	a.feeding.Add(1)
 	go func() {
 		defer a.feeding.Done()
-		for i, path := range paths {
+		for i, f := range files {
 			select {
 			case a.room <- struct{}{}:
 			case <-a.quit:
 				return
 			}
 			a.feeding.Add(1)
-			go func(i int, path string) {
+			go func(i int, f File) {
 				defer a.feeding.Done()
-				file, err := os.Open(path)
+				file, err := f.open()
 				a.slots[i] <- opened{file, err}
-			}(i, path)
+			}(i, f)
 		}
 	}()
 	return a
 }
 
 // next is the file i, opened: the files are taken in their order.
-func (a *ahead) next(i int) (*os.File, error) {
+func (a *ahead) next(i int) (io.ReadCloser, error) {
 	o := <-a.slots[i]
 	a.taken = i + 1
 	<-a.room

@@ -33,21 +33,47 @@ const listing = ".listing"
 var nacpLanguages = []string{"en-us", "en-gb", "ja", "fr", "de", "es-419", "es", "it", "nl", "fr-ca", "pt", "ru", "ko",
 	"zh-hant", "zh-hans", "pt-br", "pl", "th"}
 
+// part is a package of a game, with its tree as a version of a .nx holds it.
+type part struct {
+	source nup.Source
+	// what it is called in an error: its folder, or its label
+	name string
+	tree map[string]File
+	dirs []string
+	// reads a file of its control data by its name; nil without control data
+	control func(name string) ([]byte, error)
+}
+
 // FromDump reads a dump folder into the game a .nx is written of.
 func FromDump(root string) (Game, []string, error) {
 	sources, notes, err := nup.Discover(root)
 	if err != nil {
 		return Game{}, notes, err
 	}
-	game := Game{}
-	var baseTree map[string]File
-	var baseDirs []string
-	platforms := map[byte]bool{}
+	parts := []part{}
 	for _, source := range sources {
 		tree, dirs, err := packageTree(source.Dir)
 		if err != nil {
 			return Game{}, notes, err
 		}
+		p := part{source: source, name: source.Dir, tree: tree, dirs: dirs}
+		if dir := source.Control; dir != "" {
+			p.control = func(name string) ([]byte, error) { return os.ReadFile(filepath.Join(dir, name)) }
+		}
+		parts = append(parts, p)
+	}
+	game, err := assemble(parts)
+	return game, notes, err
+}
+
+// assemble makes the game of its packages, in their order: the game, its updates, then its DLC.
+func assemble(parts []part) (Game, error) {
+	game := Game{}
+	var baseTree map[string]File
+	var baseDirs []string
+	platforms := map[byte]bool{}
+	for _, p := range parts {
+		source, tree, dirs := p.source, p.tree, p.dirs
 		v := Snapshot{Version: source.Version}
 		if len(source.BuildID) == 32 {
 			v.BuildID = append([]byte(nil), source.BuildID...)
@@ -77,13 +103,13 @@ func FromDump(root string) (Game, []string, error) {
 		}
 		if v.Kind != Dlc {
 			if v.Program == 0 {
-				return Game{}, notes, fmt.Errorf("%s: no main.npdm tells its program", source.Dir)
+				return Game{}, fmt.Errorf("%s: no main.npdm tells its program", p.name)
 			}
 			if platform := npdmPlatform(source.Npdm); platform != 0 {
 				platforms[platform] = true
 			}
-			if source.Control != "" {
-				control(&v, source.Control)
+			if p.control != nil {
+				control(&v, p.control)
 			}
 		}
 		for _, f := range tree {
@@ -94,7 +120,7 @@ func FromDump(root string) (Game, []string, error) {
 		game.Versions = append(game.Versions, v)
 	}
 	if game.ID == 0 {
-		return Game{}, notes, errors.New("the folder does not tell the ID of its game")
+		return Game{}, errors.New("the folder does not tell the ID of its game")
 	}
 	switch len(platforms) {
 	case 1:
@@ -102,14 +128,14 @@ func FromDump(root string) (Game, []string, error) {
 			game.Platform = platform
 		}
 	case 2:
-		return Game{}, notes, errors.New("the folder holds programs of the Switch and of the Switch 2, which this version does not pack into one .nx")
+		return Game{}, errors.New("the folder holds programs of the Switch and of the Switch 2, which this version does not pack into one .nx")
 	}
 	for _, v := range game.Versions {
 		if v.Kind == Dlc && v.Addon&0xFFF != 0 && (v.Addon&^0xFFF)-0x1000 != game.ID {
-			return Game{}, notes, fmt.Errorf("the DLC %016X is of another game than %016X", v.Addon, game.ID)
+			return Game{}, fmt.Errorf("the DLC %016X is of another game than %016X", v.Addon, game.ID)
 		}
 	}
-	return game, notes, nil
+	return game, nil
 }
 
 // npdmPlatform is the console of a program by its main.npdm: its ACID 0x200 bytes into it for
@@ -130,14 +156,15 @@ func npdmPlatform(npdm []byte) byte {
 	return 0
 }
 
-// control gives a version the NACP, the icon, the names and the version its control folder holds.
-func control(v *Snapshot, dir string) {
-	nacp, err := os.ReadFile(filepath.Join(dir, "control.nacp"))
+// control gives a version the NACP, the icon, the names and the version its control data holds,
+// each file read by its name.
+func control(v *Snapshot, read func(name string) ([]byte, error)) {
+	nacp, err := read("control.nacp")
 	if err != nil || len(nacp) < 0x3080 {
 		return
 	}
 	v.Nacp = nacp
-	if icon := nup.ControlIcon(dir); len(icon) > 0 {
+	if icon := nup.ControlIconOf(read); len(icon) > 0 {
 		v.Icon = icon
 	}
 	if v.Display == "" {
