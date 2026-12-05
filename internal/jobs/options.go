@@ -106,6 +106,9 @@ type Options struct {
 	SkipSparseUpdates bool
 	// --skip-dlc: with -C or --recompress, a file of DLC only is left as it is
 	SkipDlc bool
+	// --skip-modified: with -C or --recompress, a file with NCA a tool changed (they don't match
+	// their names) is left as it is, told in orange (#171); without it, it is compressed and told
+	SkipModified bool
 	// --move-skipped: with -C or --recompress, the files left as they are (the games in sparse storage, their
 	// updates with SkipSparseUpdates, the DLC with SkipDlc) are moved into this folder as their
 	// turn comes in the work
@@ -180,7 +183,7 @@ var optionNames = []optionName{
 	{"--no-cache", 0, false, false}, {"--dat", 0, true, false},
 	{"--level", 'l', true, true}, {"--block", 'B', false, true}, {"--solid", 'S', false, true},
 	{"--extra", 0, false, false}, {"--sparse", 0, false, false}, {"--archive", 0, false, false},
-	{"--skip-sparse-updates", 0, false, false}, {"--skip-dlc", 0, false, false}, {"--move-skipped", 0, true, false},
+	{"--skip-sparse-updates", 0, false, false}, {"--skip-dlc", 0, false, false}, {"--skip-modified", 0, false, false}, {"--move-skipped", 0, true, false},
 	{"--no-long", 0, false, false},
 	{"--threads", 't', true, true}, {"--low-priority", 0, false, false}, {"--multi", 'm', true, true},
 	{"--total-threads", 0, true, false}, {"--biggest-first", 0, false, false},
@@ -358,6 +361,8 @@ func (o *Options) flag(option optionName) {
 		o.SkipSparseUpdates = true
 	case "--skip-dlc":
 		o.SkipDlc = true
+	case "--skip-modified":
+		o.SkipModified = true
 	case "--archive":
 		o.Archive = true
 	case "--low-priority":
@@ -627,6 +632,9 @@ func (o *Options) Check() error {
 	if o.SkipDlc && ((!o.Compress && !o.Recompress) || o.Optimize || o.Rebuild) {
 		o.Notes = append(o.Notes, "--skip-dlc has no effect without -C or --recompress, nor with --optimize or --rebuild")
 	}
+	if o.SkipModified && ((!o.Compress && !o.Recompress) || o.Optimize || o.Rebuild) {
+		o.Notes = append(o.Notes, "--skip-modified has no effect without -C or --recompress, nor with --optimize or --rebuild")
+	}
 	if o.MoveSkipped != "" && ((!o.Compress && !o.Recompress) || o.Optimize || o.Rebuild) {
 		o.Notes = append(o.Notes, "--move-skipped has no effect without -C or --recompress, nor with --optimize or --rebuild")
 	}
@@ -702,6 +710,9 @@ Usage: nxpress [options] file or folder...
                       given: the two stay together
   --skip-dlc          with -C or --recompress, leave the DLC as they are (a file that
                       holds DLC only)
+  --skip-modified     with -C or --recompress, leave as it is a file with NCA a tool
+                      changed (they don't match their names; installers that check them
+                      report them as damaged). Without it, it is compressed and told MODIFIED
   --move-skipped DIR  with -C or --recompress, move what is left as it is into DIR as its
                       turn comes: the base games in sparse storage (without --extra), their
                       updates with --skip-sparse-updates and the DLC with --skip-dlc. A file
