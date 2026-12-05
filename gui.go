@@ -883,6 +883,10 @@ type Request struct {
 	SkipDlc     bool   `json:"skipDlc"`
 	MoveSkipped string `json:"moveSkipped"`
 	Archive     bool   `json:"archive"`
+	// #171: a file with NCA a tool changed left as it is, in Compress and Recompress
+	SkipModified bool `json:"skipModified"`
+	// #171: Rebuild, from the row of a file a tool changed: a clean package, compressed
+	Rebuild bool `json:"rebuild"`
 	// Optimize for install (experimental), in Compress and Recompress: each game with its update into one NSZ
 	Optimize bool `json:"optimize"`
 	// Convert: NSP and NSZ into XCI and XCZ (#127)
@@ -930,6 +934,7 @@ func (a *App) requestOptions(request Request) jobs.Options {
 	o.SkipSparseUpdates = request.SkipSparseUpdates && leaves
 	if leaves {
 		o.SkipDlc, o.MoveSkipped = request.SkipDlc, request.MoveSkipped
+		o.SkipModified = request.SkipModified
 	}
 	o.RmDumps = request.RemoveDumps && request.RemoveSource && request.Mode == "pack"
 	o.Trash, o.TrashDelete = request.Trash, request.Trash && request.NoTrash == "delete"
@@ -949,6 +954,11 @@ func (a *App) requestOptions(request Request) jobs.Options {
 		if request.Optimize {
 			o.Optimize, o.Sparse, o.Archive, o.RmSource, o.Watch = true, false, false, false, false
 			o.SkipDlc, o.MoveSkipped = false, ""
+		}
+		// a clean package of a file a tool changed, compressed; the original stays (#171)
+		if request.Rebuild {
+			o.Rebuild, o.Optimize, o.Sparse, o.Archive, o.RmSource, o.Watch = true, false, false, false, false, false
+			o.SkipDlc, o.MoveSkipped, o.SkipModified = false, "", false
 		}
 	case "decompress":
 		o.Decompress = true

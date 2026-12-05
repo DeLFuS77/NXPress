@@ -32,8 +32,9 @@ func TestCheckedInPartKeepsTheOriginal(t *testing.T) {
 	testkit.Isolate(t)
 	folder := t.TempDir()
 	nsp := safetyPartialNsp(t, filepath.Join(folder, "game.nsp"))
+	// a tool changed it: it ends MODIFIED, its note in the error (#171)
 	name, note, err := compress(context.Background(), nsp, Options{Level: 3, RmSource: true}, 1, testkit.Quiet{})
-	if err != nil || !strings.Contains(note, keptInPart) || !testkit.Exists(nsp) {
+	if !IsModified(err) || !strings.Contains(err.Error(), keptInPart) || !testkit.Exists(nsp) {
 		t.Fatalf("compress: %q %q %v; the original is there %v", name, note, err, testkit.Exists(nsp))
 	}
 

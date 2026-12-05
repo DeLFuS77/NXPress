@@ -91,6 +91,9 @@ const noteRules = [
   [/ of delta fragments left out/g, "deltasLeft"],
   [/, newer versions in place of /g, "newerInPlace"],
   [/(\d+) NCA rewritten by a tool, their data checked/g, "ncaRewritten"],
+  // Compress and Recompress: a file a tool changed, in orange (#171)
+  [/(\d+) NCA changed by a tool: they don't match their names, so installers that check them report them as damaged; their data was checked, and Rebuild \(--rebuild\) makes a clean package/g, "ncaChanged"],
+  [/(\d+) NCA changed by a tool: left as it is \(--skip-modified\); Rebuild \(--rebuild\) makes a clean package/g, "ncaChangedSkipped"],
   [/; some of its files are in no part, so it is kept/g, "unclaimed"],
   [/^(\d+) files merged/, "filesMerged"],
   [/^it is the only file of its game here: there is nothing to combine it with$/, "onlyFileOfGame"],

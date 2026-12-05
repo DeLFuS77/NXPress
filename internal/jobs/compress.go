@@ -59,6 +59,9 @@ func compress(ctx context.Context, path string, o Options, threads int, out Outp
 	if err != nil {
 		return "", "", err
 	}
+	if err := skipChanged(o, check); err != nil {
+		return "", "", err
+	}
 	if err := switchfs.VerifyCompressed(ctx, written, result.Hashes, out.Progress(path, "Verifying")); err != nil {
 		return "", "", err
 	}
@@ -76,12 +79,13 @@ func compress(ctx context.Context, path string, o Options, threads int, out Outp
 	if len(result.Lz4Unread) > 0 {
 		note += fmt.Sprintf(", %d NCA with their LZ4 blocks left as they are: their compressed storage could not be read (%s)", len(result.Lz4Unread), strings.Join(result.Lz4Unread, "; "))
 	}
-	if modified := modifiedNote(check); modified != "" {
-		note += ", " + modified
+	if changed := changedNote(check); changed != "" {
+		note += ", " + changed
 	}
 	// the compressed copy matches the original, which was itself checked only in part when a
 	// section of an NCA rewritten by a tool cannot be checked on its own
-	return removeSource(o, path, check, name, note)
+	name, note, err = removeSource(o, path, check, name, note)
+	return endChanged(name, note, err, check)
 }
 
 func decompress(ctx context.Context, path string, o Options, out Output) (string, string, error) {
@@ -200,13 +204,14 @@ func recompress(ctx context.Context, path string, o Options, threads int, out Ou
 		mode = "in blocks"
 	}
 	note := fmt.Sprintf("%s, %s -> %s", mode, size(result.InputSize), size(result.OutputSize))
-	if modified := modifiedNote(check); modified != "" {
-		note += ", " + modified
+	if changed := changedNote(check); changed != "" {
+		note += ", " + changed
 	}
 	if inPlace {
-		return name, note, nil
+		return endChanged(name, note, nil, check)
 	}
-	return removeSource(o, path, check, name, note)
+	name, note, err = removeSource(o, path, check, name, note)
+	return endChanged(name, note, err, check)
 }
 
 // sparseNoPlain is why Recompress leaves a game in sparse storage as it is, without the extra
@@ -253,6 +258,9 @@ func recompressThrough(ctx context.Context, path string, o Options, threads int,
 	if err != nil {
 		return "", "", err
 	}
+	if err := skipChanged(o, check); err != nil {
+		return "", "", err
+	}
 	if err := switchfs.VerifyCompressed(ctx, written, result.Hashes, out.Progress(path, "Verifying")); err != nil {
 		return "", "", err
 	}
@@ -281,11 +289,12 @@ func recompressThrough(ctx context.Context, path string, o Options, threads int,
 	if result.Sparse == 0 && result.Rebuilt == 0 {
 		note += ", a plain NSZ again, which installers read"
 	}
-	if modified := modifiedNote(check); modified != "" {
-		note += ", " + modified
+	if changed := changedNote(check); changed != "" {
+		note += ", " + changed
 	}
 	if inPlace {
-		return name, note, nil
+		return endChanged(name, note, nil, check)
 	}
-	return removeSource(o, path, check, name, note)
+	name, note, err = removeSource(o, path, check, name, note)
+	return endChanged(name, note, err, check)
 }

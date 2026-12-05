@@ -208,13 +208,19 @@ func RunJobs(ctx context.Context, o Options, out Output) int {
 			}
 			return output, note, err
 		})
-		// the recovery data of the new file, with --par2, or made again for a file written again
-		if err == nil {
-			note = joinNotes(note, recoveryAfter(ctx, o, action, output, out))
+		// the recovery data of the new file, with --par2, or made again for a file written again;
+		// a file a tool changed has its new file written all the same (#171)
+		written := err == nil || (IsModified(err) && output != "")
+		if written {
+			if recovery := recoveryAfter(ctx, o, action, output, out); err == nil {
+				note = joinNotes(note, recovery)
+			} else if recovery != "" {
+				err = modified(joinNotes(err.Error(), recovery))
+			}
 		}
 		// a new file checked as a game before it got its name need not be read again (a
 		// folder a NUP was unpacked into is no file to remember)
-		if err == nil && output != "" && checksOutput[action] && !isDir(output) {
+		if written && output != "" && checksOutput[action] && !isDir(output) {
 			if isNup(output) {
 				cache.Checked.KeepChecked(output, "", nupChecker)
 			} else {
@@ -702,6 +708,33 @@ func keptNote(o Options, check switchfs.FileCheck, note string) string {
 		return note
 	}
 	return joinNotes(note, keptInPart)
+}
+
+// changedNote tells, for Compress and Recompress, of the NCA a tool rewrote (#171): installers
+// that check each NCA against its name report them as damaged, so the file ends MODIFIED, in
+// orange, and not OK.
+func changedNote(check switchfs.FileCheck) string {
+	if len(check.Modified) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%d NCA changed by a tool: they don't match their names, so installers that check them report them as damaged; their data was checked, and Rebuild (--rebuild) makes a clean package", len(check.Modified))
+}
+
+// endChanged is the end of a file compressed: MODIFIED when a tool changed some of its NCA, with
+// its note, its new file written all the same.
+func endChanged(name string, note string, err error, check switchfs.FileCheck) (string, string, error) {
+	if err != nil || len(check.Modified) == 0 {
+		return name, note, err
+	}
+	return name, "", modified(note)
+}
+
+// skipChanged is why a file a tool changed is left as it is, with --skip-modified.
+func skipChanged(o Options, check switchfs.FileCheck) error {
+	if !o.SkipModified || len(check.Modified) == 0 {
+		return nil
+	}
+	return Skipped(fmt.Sprintf("%d NCA changed by a tool: left as it is (--skip-modified); Rebuild (--rebuild) makes a clean package", len(check.Modified)))
 }
 
 func modifiedNote(check switchfs.FileCheck) string {
