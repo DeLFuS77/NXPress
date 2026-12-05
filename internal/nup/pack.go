@@ -51,6 +51,8 @@ type Source struct {
 	BuildID []byte
 	// its control data (control.nacp and the icons), from the new layout of OunceCake
 	Control string
+	// the files of its control data by name, for a package not read from a folder (PackFiles)
+	ControlFiles map[string][]byte
 }
 
 // IsDump tells whether a folder is a dump a NUP is made of: the exefs or romfs of a package, in
@@ -312,8 +314,11 @@ func hasFiles(dir string) bool {
 
 // packNode is a folder or a file of the tree being packed.
 type packNode struct {
-	name     string
-	path     string
+	name string
+	// the file on the disk, or what it is called in the errors of a file opened by open
+	path string
+	// opens the data of a file not on the disk (PackFiles); nil for one that is
+	open     func() (io.ReadSeekCloser, error)
 	size     int64
 	children []*packNode
 	dir      bool
@@ -401,6 +406,28 @@ func walk(path string, name string, lanes chan struct{}) (*packNode, error) {
 		}
 	}
 	return node, nil
+}
+
+// openData opens the data of a file: on the disk, or by its open.
+func (n *packNode) openData() (io.ReadSeekCloser, error) {
+	if n.open != nil {
+		return n.open()
+	}
+	return os.Open(n.path)
+}
+
+// readData reads the whole of a file, of up to a byte more than its size: one that grew while it
+// was packed is told by its length.
+func (n *packNode) readData() ([]byte, error) {
+	if n.open == nil {
+		return os.ReadFile(n.path)
+	}
+	file, err := n.open()
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	return io.ReadAll(io.LimitReader(file, n.size+1))
 }
 
 // assign numbers the folders and the files from the roots of the packages.
@@ -503,13 +530,108 @@ func Pack(ctx context.Context, src string, out string, o PackOptions, progress f
 		return PackResult{}, err
 	}
 	result := PackResult{Packages: sources, Notes: notes}
-	tree := &packTree{names: map[string]uint32{}}
 	roots := make([]*packNode, len(sources))
 	for i, source := range sources {
 		if roots[i], err = walk(source.Dir, "", make(chan struct{}, max(1, o.Workers))); err != nil {
 			return result, err
 		}
-		tree.assign(roots[i])
+	}
+	return packRoots(ctx, result, roots, filepath.Base(filepath.Clean(src)), out, o, progress)
+}
+
+// PackedFile is a file of a package not read from a folder: its path in the package
+// ("exefs/main", "romfs/Data/a.bin"), its size, and how its data is read.
+type PackedFile struct {
+	Path string
+	Size int64
+	Open func() (io.ReadSeekCloser, error)
+}
+
+// PackedPackage is a package of a NUP made of files not read from a folder (PackFiles): what it
+// is (Source, without Dir; ControlFiles for its control data), and its files.
+type PackedPackage struct {
+	Source Source
+	Files  []PackedFile
+}
+
+// PackFiles writes a NUP of packages whose files are read by their Open, as Pack writes the one of
+// a dump folder; label is the name of what they come from, kept in the NUP as the dump of each.
+// The packages go in the order given: the game, its updates, then its DLC.
+func PackFiles(ctx context.Context, packages []PackedPackage, label string, out string, o PackOptions, progress func(done int64, total int64)) (PackResult, error) {
+	if len(o.Cover) > 0 {
+		if err := CheckCover(o.Cover); err != nil {
+			return PackResult{}, err
+		}
+	}
+	result := PackResult{}
+	roots := make([]*packNode, len(packages))
+	for i, pkg := range packages {
+		root, err := fileTree(pkg.Files)
+		if err != nil {
+			return result, err
+		}
+		roots[i] = root
+		result.Packages = append(result.Packages, pkg.Source)
+	}
+	return packRoots(ctx, result, roots, label, out, o, progress)
+}
+
+// fileTree is the tree of the files of a package, each folder with its children in the byte order
+// of their names, as walk reads a folder.
+func fileTree(files []PackedFile) (*packNode, error) {
+	root := &packNode{dir: true}
+	dirs := map[string]*packNode{"": root}
+	var folder func(path string) *packNode
+	folder = func(path string) *packNode {
+		if node, ok := dirs[path]; ok {
+			return node
+		}
+		parent, name := "", path
+		if at := strings.LastIndexByte(path, '/'); at >= 0 {
+			parent, name = path[:at], path[at+1:]
+		}
+		node := &packNode{name: name, path: path, dir: true}
+		up := folder(parent)
+		up.children = append(up.children, node)
+		dirs[path] = node
+		return node
+	}
+	seen := map[string]bool{}
+	for _, file := range files {
+		path := strings.Trim(file.Path, "/")
+		if path == "" || seen[path] || dirs[path] != nil || file.Size < 0 || file.Open == nil {
+			return nil, fmt.Errorf("%q cannot be packed: it is empty, twice, a folder too, or has no data", file.Path)
+		}
+		seen[path] = true
+		parent, name := "", path
+		if at := strings.LastIndexByte(path, '/'); at >= 0 {
+			parent, name = path[:at], path[at+1:]
+		}
+		if seen[parent] {
+			return nil, fmt.Errorf("%q is a file and a folder", parent)
+		}
+		up := folder(parent)
+		up.children = append(up.children, &packNode{name: name, path: path, size: file.Size, open: file.Open})
+	}
+	var order func(node *packNode)
+	order = func(node *packNode) {
+		sort.Slice(node.children, func(i, j int) bool { return node.children[i].name < node.children[j].name })
+		for _, child := range node.children {
+			if child.dir {
+				order(child)
+			}
+		}
+	}
+	order(root)
+	return root, nil
+}
+
+// packRoots writes the NUP of the trees of the packages of result.
+func packRoots(ctx context.Context, result PackResult, roots []*packNode, label string, out string, o PackOptions, progress func(done int64, total int64)) (PackResult, error) {
+	sources := result.Packages
+	tree := &packTree{names: map[string]uint32{}}
+	for _, root := range roots {
+		tree.assign(root)
 	}
 	if len(tree.files) > maxTocSize/fileSize {
 		return result, fmt.Errorf("the folder holds %d files, more than a NUP can", len(tree.files))
@@ -568,7 +690,6 @@ func Pack(ctx context.Context, src string, out string, o PackOptions, progress f
 
 	// the metadata of each package, after the data
 	metas := make([][2]uint64, len(sources))
-	label := filepath.Base(filepath.Clean(src))
 	for i, source := range sources {
 		block := metaBlock(source, label, i == appPackage(sources), o)
 		if len(block) == 0 {
@@ -701,6 +822,19 @@ func appPackage(sources []Source) int {
 	return 0
 }
 
+// control are the metadata of the control data of a package: of its folder, or of its files.
+func (source Source) control() map[uint16][]byte {
+	if source.ControlFiles == nil {
+		return controlRecords(source.Control)
+	}
+	return controlRecordsOf(func(name string) ([]byte, error) {
+		if data, ok := source.ControlFiles[name]; ok {
+			return data, nil
+		}
+		return nil, os.ErrNotExist
+	})
+}
+
 // metaBlock is the metadata of a package: its NPDM, its build ID and the dump it comes from; for
 // the game also its names, publisher, version and icon, from its control data or as given; for
 // an update also its NACP, version, name and publisher, from its own control data. Emulators
@@ -717,7 +851,7 @@ func metaBlock(source Source, label string, app bool, o PackOptions) []byte {
 	records[0x0008] = []byte(label)
 	switch {
 	case app:
-		for kind, value := range controlRecords(source.Control) {
+		for kind, value := range source.control() {
 			records[kind] = value
 		}
 		if o.Name != "" {
@@ -741,7 +875,7 @@ func metaBlock(source Source, label string, app bool, o PackOptions) []byte {
 		// written in it: its own names are the real ones. Its name and its publisher too, read
 		// from its NACP (decompressed when it keeps them compressed), for a reader that takes
 		// them from the newest update; the names by language and the icons stay in the game
-		control := controlRecords(source.Control)
+		control := source.control()
 		for _, kind := range []uint16{tlvNacp, tlvDisplayVersion, tlvTitleName, tlvPublisher} {
 			if value, ok := control[kind]; ok {
 				records[kind] = value
@@ -778,11 +912,16 @@ var titleLanguages = append(languages[:], "pl", "th")
 // controlRecords are the metadata a control folder gives: the NACP as it is, the name and the
 // publisher of the game in each language, its version, and its icons.
 func controlRecords(dir string) map[uint16][]byte {
-	result := map[uint16][]byte{}
 	if dir == "" {
-		return result
+		return map[uint16][]byte{}
 	}
-	nacp, err := os.ReadFile(filepath.Join(dir, "control.nacp"))
+	return controlRecordsOf(func(name string) ([]byte, error) { return os.ReadFile(filepath.Join(dir, name)) })
+}
+
+// controlRecordsOf are the metadata of the files of a control filesystem, each read by its name.
+func controlRecordsOf(read func(name string) ([]byte, error)) map[uint16][]byte {
+	result := map[uint16][]byte{}
+	nacp, err := read("control.nacp")
 	if err == nil && len(nacp) >= nacpVersionAt+nacpVersionSize {
 		result[tlvNacp] = nacp
 		var titles bytes.Buffer
@@ -813,7 +952,7 @@ func controlRecords(dir string) map[uint16][]byte {
 	}
 	var icons bytes.Buffer
 	for i, name := range nacpLanguageNames {
-		icon, err := os.ReadFile(filepath.Join(dir, "icon_"+name+".dat"))
+		icon, err := read("icon_" + name + ".dat")
 		if err != nil || len(icon) == 0 || len(icon) > maxMetaSize/32 {
 			continue
 		}
@@ -1207,7 +1346,7 @@ func prepareFile(ctx context.Context, index int, node *packNode, encoder wholeEn
 	defer func() { <-slots }()
 	if node.size > wholeLimit {
 		p.big = true
-		file, err := os.Open(node.path)
+		file, err := node.openData()
 		if err != nil {
 			p.err = err
 			return p
@@ -1244,7 +1383,7 @@ func prepareFile(ctx context.Context, index int, node *packNode, encoder wholeEn
 		}
 		return p
 	}
-	data, err := os.ReadFile(node.path)
+	data, err := node.readData()
 	if err != nil {
 		p.err = err
 		return p
@@ -1304,7 +1443,7 @@ func streamFile(ctx context.Context, w *blobWriter, node *packNode, streamer str
 // copyAt writes a big file into the place left for it in the NUP, hashing it as it goes, and
 // tells the bytes read.
 func copyAt(ctx context.Context, target *os.File, offset int64, node *packNode, buffer []byte, tell func(int64)) ([32]byte, error) {
-	file, err := os.Open(node.path)
+	file, err := node.openData()
 	if err != nil {
 		return [32]byte{}, err
 	}
@@ -1346,7 +1485,7 @@ func copyAt(ctx context.Context, target *os.File, offset int64, node *packNode, 
 // copyFile writes a file into to, hashing it as it goes, and gives its hash and its bytes; read
 // is told the bytes read so far.
 func copyFile(ctx context.Context, to io.Writer, node *packNode, read func(n int64)) ([32]byte, int64, error) {
-	file, err := os.Open(node.path)
+	file, err := node.openData()
 	if err != nil {
 		return [32]byte{}, 0, err
 	}
