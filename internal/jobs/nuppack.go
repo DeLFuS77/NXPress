@@ -324,6 +324,7 @@ func packNup(ctx context.Context, dir string, o Options, threads int, out Output
 		notes = append(notes, modulesNote(check.Modules))
 	}
 	notes = append(notes, result.Notes...)
+	notes = append(notes, nx2flowNote(len(result.Packages)))
 	if iconNote != "" {
 		notes = append(notes, iconNote)
 	}

@@ -157,7 +157,7 @@ func verifyNup(ctx context.Context, path string, o Options, out Output) (string,
 			note += "; " + entry.Note
 		}
 		if container, err := nup.Open(path); err == nil {
-			extra = append(extra, emulatorsNote(container))
+			extra = append(extra, emulatorsNote(container), nx2flowNote(len(container.Packages)))
 		}
 		return "", joinNotes(append([]string{note}, extra...)...), nil
 	}
@@ -188,7 +188,7 @@ func verifyNup(ctx context.Context, path string, o Options, out Output) (string,
 	}
 	note = joinNotes(append(notes, check.Notes...)...)
 	cache.Checked.KeepChecked(path, note, nupChecker)
-	return "", joinNotes(append(append([]string{note}, extra...), emulatorsNote(container))...), nil
+	return "", joinNotes(append(append([]string{note}, extra...), emulatorsNote(container), nx2flowNote(len(container.Packages)))...), nil
 }
 
 // FixNupMeta writes again the metadata of a NUP whose types are counted from 0 with them where the
@@ -229,6 +229,19 @@ func emulatorsNote(container *nup.Container) string {
 		return "it meets what Eglantine and Lichii ask of a NUP"
 	}
 	return joinNotes(notes...)
+}
+
+// nx2flowMaxPackages is the most packages (the game, its updates, its DLC) the menu and the game
+// loader of nx2-flow open a NUP with: one with more is refused there as a whole.
+const nx2flowMaxPackages = 64
+
+// nx2flowNote tells, of a NUP with more packages than nx2-flow opens, that nx2-flow refuses it;
+// "" when it opens it.
+func nx2flowNote(packages int) string {
+	if packages <= nx2flowMaxPackages {
+		return ""
+	}
+	return fmt.Sprintf("nx2-flow does not open it: it opens NUP files of up to %d titles, and this one has %d; a NUP of the game and its update, with fewer DLC, opens there", nx2flowMaxPackages, packages)
 }
 
 // zeroBasedNote is said of a NUP whose metadata has its types counted from 0, as a build of the
@@ -342,6 +355,9 @@ func infoNup(path string, versions *titledb.Versions, out Output) (string, error
 	lines = append(lines, fmt.Sprintf("NUP: %s, %s of files uncompressed, %s as stored", size(container.FileSize),
 		size(int64(totals.Size)), size(int64(totals.Stored))))
 	lines = append(lines, emulatorsNote(container))
+	if note := nx2flowNote(len(container.Packages)); note != "" {
+		lines = append(lines, note)
+	}
 	lines = append(lines, "works with: programs that read NUP files; NXPress makes it of a dump folder (Combine, --nup) and turns it back into one (Decompress, -D)")
 	out.Say("%s:\n  %s", filepath.Base(path), strings.Join(lines, "\n  "))
 	return count(len(container.Packages), "title", "titles"), nil
