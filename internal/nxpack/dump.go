@@ -46,6 +46,16 @@ type part struct {
 
 // FromDump reads a dump folder into the game a .nx is written of.
 func FromDump(root string) (Game, []string, error) {
+	return fromDump(root, nil)
+}
+
+// FromUnpacked reads the folder a NUP was unpacked into, as FromDump: the control data of each
+// package, which the folder does not hold, comes from the metadata of the NUP.
+func FromUnpacked(root string, container *nup.Container) (Game, []string, error) {
+	return fromDump(root, container)
+}
+
+func fromDump(root string, container *nup.Container) (Game, []string, error) {
 	sources, notes, err := nup.Discover(root)
 	if err != nil {
 		return Game{}, notes, err
@@ -59,11 +69,57 @@ func FromDump(root string) (Game, []string, error) {
 		p := part{source: source, name: source.Dir, tree: tree, dirs: dirs}
 		if dir := source.Control; dir != "" {
 			p.control = func(name string) ([]byte, error) { return os.ReadFile(filepath.Join(dir, name)) }
+		} else if files := controlOfNup(container, source); files != nil {
+			p.control = func(name string) ([]byte, error) {
+				if data, ok := files[name]; ok {
+					return data, nil
+				}
+				return nil, os.ErrNotExist
+			}
 		}
 		parts = append(parts, p)
 	}
 	game, err := assemble(parts)
 	return game, notes, err
+}
+
+// controlOfNup is the control data the metadata of a NUP keeps for the package of a folder it
+// was unpacked into: the package of the same kind, version and, for a DLC, title ID.
+func controlOfNup(container *nup.Container, source nup.Source) map[string][]byte {
+	if container == nil {
+		return nil
+	}
+	for _, pkg := range container.Packages {
+		if pkg.Kind != source.Kind {
+			continue
+		}
+		switch {
+		// the folder of the game does not tell its version
+		case pkg.Kind == nup.KindBase,
+			pkg.Kind == nup.KindUpdate && pkg.Version == source.Version,
+			pkg.Kind == nup.KindAddon && pkg.TitleID == source.TitleID && pkg.Version == source.Version:
+			files := pkg.ControlFiles()
+			if pkg.Kind == nup.KindAddon || files == nil {
+				return files
+			}
+			// a NUP keeps the icons of a game in one package only: an update without them takes
+			// the ones of the game
+			for name := range files {
+				if name != "control.nacp" {
+					return files
+				}
+			}
+			if len(container.Packages) > 0 {
+				for name, icon := range container.Packages[container.IconPackage()].ControlFiles() {
+					if name != "control.nacp" {
+						files[name] = icon
+					}
+				}
+			}
+			return files
+		}
+	}
+	return nil
 }
 
 // assemble makes the game of its packages, in their order: the game, its updates, then its DLC.
