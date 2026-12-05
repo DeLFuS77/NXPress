@@ -760,6 +760,33 @@ func (pkg Package) Icon() []byte {
 	return nil
 }
 
+// ControlFiles are the files of the control data of a package as its metadata keeps them: its
+// control.nacp and its icon in each language; nil when it keeps none. A NUP unpacked into a
+// folder leaves them out.
+func (pkg Package) ControlFiles() map[string][]byte {
+	files := map[string][]byte{}
+	if nacp := pkg.Meta[tlvNacp]; len(nacp) > 0 {
+		files["control.nacp"] = nacp
+	}
+	icons := 0
+	if localized, err := parseLocalized(pkg.Meta[tlvLocalizedIcons]); err == nil {
+		for i, tag := range languages {
+			if icon := localized[tag]; len(icon) > 0 {
+				files["icon_"+nacpLanguageNames[i]+".dat"] = icon
+				icons++
+			}
+		}
+	}
+	// a NUP given one icon keeps it alone, for every language
+	if icon := pkg.Meta[tlvIcon]; icons == 0 && len(icon) > 0 {
+		files["icon_AmericanEnglish.dat"] = icon
+	}
+	if len(files) == 0 {
+		return nil
+	}
+	return files
+}
+
 // Icon is the icon the NUP carries for its game: the one of the game, else the one of an update,
 // else the one of any package; nil when it carries none (the packer of the format writes none
 // unless it is given one).

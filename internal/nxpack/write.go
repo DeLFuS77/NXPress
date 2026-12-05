@@ -58,11 +58,21 @@ const (
 var castagnoli = crc32.MakeTable(crc32.Castagnoli)
 
 // File is a file of a version: its path in the tree ("exefs/main", folders apart with "/"), and
-// the file on disk it is read from.
+// the file on disk it is read from, or what opens it.
 type File struct {
 	Path   string
 	Source string
 	Size   int64
+	// opens its data, when it is not a file on disk (Source is "" then)
+	Open func() (io.ReadCloser, error)
+}
+
+// open opens the data of the file.
+func (f File) open() (io.ReadCloser, error) {
+	if f.Open != nil {
+		return f.Open()
+	}
+	return os.Open(f.Source)
 }
 
 // Snapshot is a version of a game, complete: the game, an update (with the files of the game it
@@ -210,19 +220,39 @@ func Write(ctx context.Context, out string, games []Game, o Options, progress fu
 	}
 	// the files of every version, in the order of their trees; their records by version
 	trees := make([][][]int, len(games))
+	type entry struct {
+		g, s int
+		f    File
+	}
+	entries := []entry{}
 	for g, game := range games {
 		trees[g] = make([][]int, len(game.Versions))
 		for s, v := range game.Versions {
 			files := append([]File(nil), v.Files...)
 			sort.Slice(files, func(i, j int) bool { return files[i].Path < files[j].Path })
 			for _, f := range files {
-				index, err := w.addFile(fmt.Sprintf("%d|%s", g, f.Path), f)
-				if err != nil {
-					return Result{}, err
-				}
-				trees[g][s] = append(trees[g][s], index)
+				entries = append(entries, entry{g, s, f})
 			}
 		}
+	}
+	// opening a file costs more than reading it on some systems (a file just written is looked
+	// through first): the files ahead are opened at once while one is read
+	files := make([]File, len(entries))
+	for i, e := range entries {
+		files[i] = e.f
+	}
+	opener := openAhead(files, 4*workers)
+	defer opener.stop()
+	for i, e := range entries {
+		source, err := opener.next(i)
+		if err != nil {
+			return Result{}, err
+		}
+		index, err := w.addFile(fmt.Sprintf("%d|%s", e.g, e.f.Path), e.f, source)
+		if err != nil {
+			return Result{}, err
+		}
+		trees[e.g][e.s] = append(trees[e.g][e.s], index)
 	}
 	if err := w.buffered.Flush(); err != nil {
 		return Result{}, err
@@ -347,18 +377,17 @@ type chunk struct {
 
 // addFile stores the blocks of a file and gives its record, the one of the same file at the same
 // path in another version of the game when it is the same.
-func (w *writer) addFile(key string, f File) (int, error) {
-	source, err := os.Open(f.Source)
-	if err != nil {
-		return 0, err
-	}
+// addFile stores the file read from source, which it closes.
+func (w *writer) addFile(key string, f File, source io.ReadCloser) (int, error) {
 	defer source.Close()
-	info, err := source.Stat()
-	if err != nil {
-		return 0, err
-	}
-	if info.Size() != f.Size {
-		return 0, fmt.Errorf("%s changed while it was read", f.Path)
+	if file, ok := source.(*os.File); ok {
+		info, err := file.Stat()
+		if err != nil {
+			return 0, err
+		}
+		if info.Size() != f.Size {
+			return 0, fmt.Errorf("%s changed while it was read", f.Path)
+		}
 	}
 	reader := bufio.NewReaderSize(source, 1<<20)
 	log2 := byte(bigChunk)

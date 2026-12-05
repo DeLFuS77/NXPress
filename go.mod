@@ -2,9 +2,9 @@ module github.com/DeLFuS77/NXPress
 
 go 1.27.0
 
-toolchain go1.27.3
+toolchain go1.27.4
 
-replace github.com/dtrunk90/switch-library-manager-web => github.com/DeLFuS77/switch-library-manager-web v0.0.0-20261126164919-46956c537c6f
+replace github.com/dtrunk90/switch-library-manager-web => github.com/DeLFuS77/switch-library-manager-web v0.0.0-20261205082241-74dfb9015e9a
 
 require (
 	github.com/DataDog/zstd v1.5.7
@@ -14,7 +14,7 @@ require (
 	github.com/wailsapp/go-webview2 v1.0.22
 	github.com/wailsapp/wails/v2 v2.17.0
 	golang.org/x/crypto v0.58.0
-	golang.org/x/image v0.44.0
+	golang.org/x/image v0.45.0
 	golang.org/x/net v0.62.0
 	golang.org/x/sys v0.49.0
 )

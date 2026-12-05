@@ -104,7 +104,16 @@ func packNx(ctx context.Context, path string, o Options, threads int, out Output
 			return "", "", err
 		}
 	}
-	game, notes, err := nxpack.FromDump(dir)
+	var container *nup.Container
+	if isNup(path) {
+		// the control data of the packages, which the folder does not hold
+		c, err := nup.Open(path)
+		if err != nil {
+			return "", "", fmt.Errorf("cannot be read: %w", err)
+		}
+		container = c
+	}
+	game, notes, err := nxpack.FromUnpacked(dir, container)
 	if err != nil {
 		return "", "", err
 	}

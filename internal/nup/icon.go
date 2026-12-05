@@ -144,6 +144,12 @@ func ControlIcon(dir string) []byte {
 	return controlRecords(dir)[tlvIcon]
 }
 
+// ControlIconOf is the icon the files of a control filesystem give, each read by its name; nil
+// without one.
+func ControlIconOf(read func(name string) ([]byte, error)) []byte {
+	return controlRecordsOf(read)[tlvIcon]
+}
+
 // IconPackage is the package of a NUP that carries the icon of its game: the game, else the
 // first package, as the format asks of a packer.
 func (c *Container) IconPackage() int {

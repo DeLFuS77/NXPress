@@ -396,6 +396,15 @@ button.link:hover:not(:disabled) { background: none; text-decoration: underline;
 
 /* the packs by game before they are made */
 .pack-plan-title { margin-top: 16px; }
+/* a choice that is new: a small violet tag beside its name */
+.new-tag { display: inline-block; margin-left: 6px; padding: 0 7px; font-size: 10.5px; font-weight: 600; line-height: 16px; vertical-align: 1px; color: #9d86ff; border: 1px solid currentColor; border-radius: 99px; }
+@media (prefers-color-scheme: light) { .new-tag { color: #6a4ae0; } }
+/* what the NUP of a game holds: the game, its update, its DLC */
+.pack-plan .pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.pack-plan .pill { font-size: 11.5px; line-height: 17px; padding: 0 7px; border: 1px solid var(--line); border-radius: 99px; color: var(--muted); }
+.pack-plan .pill.update { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.pack-plan .pill.dlc { color: #9d86ff; border-color: color-mix(in srgb, #9d86ff 45%, var(--line)); }
+.pack-plan .plan-warn { display: block; color: var(--warn); font-size: 12px; margin-top: 2px; }
 .pack-plan { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .pack-plan li { animation: row-in .22s ease-out both; }
 .pack-plan label.check { margin: 0; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); transition: opacity .15s, border-color .15s; }

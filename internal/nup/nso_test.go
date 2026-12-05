@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"io"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -235,6 +236,44 @@ func TestCheckDumpCode(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if _, err := CheckDumpCode(ctx, root); err == nil {
+		t.Error("a cancelled check goes on")
+	}
+}
+
+type bytesFile struct{ *bytes.Reader }
+
+func (bytesFile) Close() error { return nil }
+
+func packedFile(path string, data []byte) PackedFile {
+	return PackedFile{Path: path, Size: int64(len(data)), Open: func() (io.ReadSeekCloser, error) { return bytesFile{bytes.NewReader(data)}, nil }}
+}
+
+func TestCheckPackedCode(t *testing.T) {
+	good := madeUpNso(true)
+	cut := append(append([]byte{}, good[:0x400]...), good[0x400+989:]...)
+	packages := []PackedPackage{
+		{Source: Source{Kind: KindBase, TitleID: 0x0400A3A01EE4C000}, Files: []PackedFile{
+			packedFile("exefs/main", cut),
+			packedFile("exefs/rtld", good),
+			packedFile("exefs/main.npdm", npdm(0x0400A3A01EE4C000)),
+			packedFile("exefs/subsdk1", []byte("not a module")),
+			packedFile("romfs/exefs/main", good),
+		}},
+		{Source: Source{Kind: KindUpdate, TitleID: 0x0400A3A01EE4C800, Version: 655360}, Files: []PackedFile{
+			packedFile("exefs/main", good),
+			packedFile("exefs/subsdk0", madeUpNso(false)),
+		}},
+	}
+	check, err := CheckPackedCode(context.Background(), packages)
+	if err != nil || check.Modules != 4 || len(check.Damaged) != 1 {
+		t.Fatalf("%+v %v", check, err)
+	}
+	if d := check.Damaged[0]; d.Package != "game v0" || d.Path != "exefs/main" || !d.Code || d.Reason != "it is 989 bytes shorter than its header says" {
+		t.Errorf("main %+v", d)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := CheckPackedCode(ctx, packages); err == nil {
 		t.Error("a cancelled check goes on")
 	}
 }

@@ -396,6 +396,43 @@ func CheckDumpCode(ctx context.Context, root string) (CodeCheck, error) {
 	return check, nil
 }
 
+// CheckPackedCode reads every code module of the ExeFS of each package, as CheckDumpCode reads
+// the ones of a dump folder.
+func CheckPackedCode(ctx context.Context, packages []PackedPackage) (CodeCheck, error) {
+	check := CodeCheck{}
+	for _, pkg := range packages {
+		label := Label(Package{TitleID: pkg.Source.TitleID, Kind: pkg.Source.Kind, Version: pkg.Source.Version})
+		for _, f := range pkg.Files {
+			name := strings.Trim(f.Path, "/")
+			dir, base := path.Split(name)
+			if dir != "exefs/" || !nsoModuleName.MatchString(base) || f.Open == nil {
+				continue
+			}
+			if err := ctx.Err(); err != nil {
+				return check, err
+			}
+			r, err := f.Open()
+			if err != nil {
+				return check, err
+			}
+			module := newNsoCheck(f.Size)
+			_, err = io.Copy(module, &ctxReader{ctx: ctx, r: io.LimitReader(r, f.Size)})
+			r.Close()
+			if err != nil {
+				return check, err
+			}
+			if !module.module() {
+				continue
+			}
+			check.Modules++
+			if problem := module.result(); problem != "" {
+				check.Damaged = append(check.Damaged, Damaged{Package: label, Path: name, Reason: problem, Code: true})
+			}
+		}
+	}
+	return check, nil
+}
+
 // checkModuleFile reads a file of an ExeFS whole: whether it is a code module, and what is
 // wrong with it.
 func checkModuleFile(ctx context.Context, path string) (bool, string, error) {

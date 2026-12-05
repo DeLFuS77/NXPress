@@ -31,7 +31,9 @@ const packNx = () => state.packFormat === "nx";
 // one chosen already
 const emuTarget = path => /\.nx$/i.test(path) ? (packNx() ? "" : ".nup") : /\.nup$/i.test(path) ? (packNx() ? ".nx" : "") : "";
 // the template names a file per game: a SuperNSP per game, or the NUP of each dump folder
-const packEach = () => $("pack-games").checked || onlyDumps();
+const packEach = () => $("pack-games").checked || $("pack-emu").checked || onlyDumps();
+// One NUP or .nx per game: of the NSP, NSZ, XCI and XCZ files given
+const packEmu = () => $("pack-emu").checked && !onlyDumps();
 const needsKeys = mode => (mode === "recompress" ? $("extra").checked || $("optimize").checked : mode !== "fat32") && !(state.items.length > 0 && state.items.every(item => isNup(item.path) || item.dump));
 
 // the icon of each section: lines drawn on a grid of 24, in the color of the text
@@ -2567,7 +2569,7 @@ function render() {
   const dumps = state.mode === "pack" && kept > 0;
   $("remove-dumps-option").hidden = !dumps || !$("remove").checked;
   // the format for emulators, when the list holds a dump folder, a NUP or a .nx
-  $("nup-block").hidden = !(state.mode === "pack" && state.items.some(item => item.dump || isNup(item.path)));
+  $("nup-block").hidden = !(state.mode === "pack" && (packEmu() || state.items.some(item => item.dump || isNup(item.path))));
   for (const button of document.querySelectorAll("[data-pack-format]")) {
     const on = button.dataset.packFormat === state.packFormat;
     button.classList.toggle("on", on);
@@ -2618,8 +2620,8 @@ function render() {
   $("reset-output").setAttribute("aria-label", nextTo);
   // a SuperNSP per game, or one file with everything: both named by a template
   $("pack-kind").hidden = onlyDumps();
-  $("pack-template-title").textContent = t(onlyDumps() ? (packNx() ? "nxTemplate" : "nupTemplate") : $("pack-games").checked ? "packTemplate" : "packOneName");
-  $("pack-games-fields").hidden = !$("pack-games").checked || onlyDumps();
+  $("pack-template-title").textContent = t(onlyDumps() || packEmu() ? (packNx() ? "nxTemplate" : "nupTemplate") : $("pack-games").checked ? "packTemplate" : "packOneName");
+  $("pack-games-fields").hidden = !($("pack-games").checked || $("pack-emu").checked) || onlyDumps();
   for (const field of [$("template"), $("pack-template")]) if (field.offsetParent) fitTemplate(field);
   $("dat").textContent = state.dat ? ltr(state.dat) : t("noDat");
   $("dat").title = state.dat;
@@ -3199,7 +3201,8 @@ function previewPacks() {
         if (row && row.game && names[path] && row.game.nupName !== names[path]) { row.game.nupName = names[path]; paint(row); }
       }
     }
-    if (!$("pack-games").checked || onlyDumps()) return;
+    if (!($("pack-games").checked || $("pack-emu").checked) || onlyDumps()) return;
+    const emu = packEmu();
     const paths = pickedItems().map(item => item.path);
     const plan = paths.length && state.keys ? await app().PackPlan(paths, state.sources, state.output, state.packTemplate) || [] : [];
     list.innerHTML = "";
@@ -3207,8 +3210,9 @@ function previewPacks() {
     plan.forEach((game, i) => {
       const item = document.createElement("li");
       item.style.animationDelay = Math.min(i, 12) * 25 + "ms";
-      const alone = game.files.length < 2;
-      const blocked = alone || (!!game.packed && !$("overwrite").checked);
+      // a game alone makes its NUP too; a SuperNSP needs two files
+      const alone = !emu && game.files.length < 2;
+      const blocked = alone || (!emu && !!game.packed && !$("overwrite").checked);
       item.innerHTML = `<label class="check"><input type="checkbox"><span><b></b><small></small></span></label>`;
       const box = item.querySelector("input");
       box.checked = !blocked && !state.skipGames.has(game.id);
@@ -3217,6 +3221,24 @@ function previewPacks() {
       item.classList.toggle("off", !box.checked);
       item.querySelector("b").textContent = game.name;
       item.querySelector("small").textContent = game.packed ? t("packPlanPacked")(game.packed) : alone ? t("packPlanOne") : t("packPlanFiles")(game.files.length);
+      if (emu) {
+        // what its NUP holds, and when nx2-flow does not open it (more than 64 titles)
+        const small = item.querySelector("small");
+        small.textContent = "";
+        const pills = document.createElement("span");
+        pills.className = "pills";
+        const pill = (text, kind) => { const p = document.createElement("span"); p.className = "pill " + kind; p.textContent = text; pills.append(p); };
+        pill(t("planGame"), "game");
+        if (game.update) pill(t("planUpdate")(game.update), "update");
+        if (game.dlcs) pill(t("planDlc")(game.dlcs), "dlc");
+        small.append(pills);
+        if (game.titles > 64) {
+          const warn = document.createElement("span");
+          warn.className = "plan-warn";
+          warn.textContent = "⚠ " + t("planNx2flow")(game.titles);
+          small.append(warn);
+        }
+      }
       list.append(item);
     });
   }, 300);
@@ -3277,7 +3299,7 @@ function settings() {
     overwrite: $("overwrite").checked, removeSource: $("remove").checked, removeDumps: $("remove-dumps").checked, output: state.output, dat: state.dat, verifyLevel: state.verifyLevel,
     nupRawBig: $("nup-raw-big").checked, packNx: state.packFormat === "nx",
     watch: $("watch").checked, noCache: $("no-cache").checked, template: state.template, keepNamed: $("keep-named").checked,
-    packGames: $("pack-games").checked, packTemplate: state.packTemplate,
+    packGames: $("pack-games").checked, packEmu: $("pack-emu").checked, packTemplate: state.packTemplate,
     // Convert: NSP and NSZ into game cards instead of game cards into NSP and NSZ (#127)
     toCard: $("convert-to-card").checked,
     lowPriority: $("low-priority").checked,
@@ -3455,7 +3477,7 @@ async function start(mode, extra) {
   // the files at once alone, Auto being one at a time
   if (!sharesThreads(mode)) Object.assign(request, { totalThreads: 0, biggestFirst: false });
   // dump folders only: each NUP is named by the template, whichever way of Combine was left chosen
-  if (mode === "pack" && onlyDumps()) request.packGames = true;
+  if (mode === "pack" && onlyDumps()) request.packGames = true, request.packEmu = false;
   files = request.files;
   // Verify only this asks for no watch, whatever the box says
   const watch = !!request.watch;
@@ -4438,7 +4460,7 @@ async function main() {
   state.template = text(chosen.template) || await app().DefaultTemplate();
   $("template").value = state.template;
   // a pack per game unless one file with everything was chosen last
-  $(chosen.packGames === false ? "pack-one" : "pack-games").checked = true;
+  $(chosen.packEmu === true ? "pack-emu" : chosen.packGames === false ? "pack-one" : "pack-games").checked = true;
   // Convert into NSP and NSZ unless into game cards was chosen last
   $(chosen.toCard === true ? "convert-to-card" : "convert-to-nsp").checked = true;
   state.packTemplate = text(chosen.packTemplate) || await app().DefaultPackTemplate();
@@ -4622,7 +4644,7 @@ async function main() {
   $("reset-output").onclick = () => { state.output = ""; save("settings", settings()); render(); previewPacks(); };
   $("choose-dat").onclick = async () => { const path = await app().ChooseDat(); if (path) state.dat = path; save("settings", settings()); render(); };
   $("reset-dat").onclick = () => { state.dat = ""; save("settings", settings()); render(); };
-  for (const radio of [$("pack-games"), $("pack-one")]) radio.onchange = () => { save("settings", settings()); render(); previewPacks(); };
+  for (const radio of [$("pack-games"), $("pack-one"), $("pack-emu")]) radio.onchange = () => { save("settings", settings()); render(); previewPacks(); };
   // the list is made again for the files of the way chosen, as for Optimize for install
   for (const radio of [$("convert-to-nsp"), $("convert-to-card")]) radio.onchange = () => {
     save("settings", settings());
