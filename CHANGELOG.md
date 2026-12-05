@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.36
+
+### Improvements
+
+- A file with NCA that a tool changed is still compressed, but it ends in orange, as in Verify: installers that check
+  them report them as damaged. Rebuild, in its row, makes a clean package, and "Skip files changed by a tool"
+  (--skip-modified) leaves such files as they are. Thanks to @gosseux (#171)
+
 ## 1.7.35
 
 ### Improvements

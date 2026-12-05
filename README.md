@@ -97,6 +97,7 @@ nxpress -C -l 19 -t 8 -o out games  compress every NSP and XCI of a folder at le
 nxpress -C --extra game.nsp         compress with the experimental extra compression, NXPress only
 nxpress -C --skip-sparse-updates games  leave the update of a game in sparse storage as NSP, like its game
 nxpress -C --skip-dlc --move-skipped left games  leave the DLC as NSP, and move what is left as it is into left
+nxpress -C --skip-modified games                leave as they are the files a tool changed (NCA that do not match their names)
 nxpress -C --par2 3 games           write recovery data (.par2) for 3 % of each new file
 nxpress -C --rm-source --trash games  send each original to the recycle bin once its new file is checked
 nxpress -D game.nsz                 decompress to game.nsp (an XCZ to an XCI)

@@ -177,6 +177,7 @@ const ltr = path => "\u200E" + path + "\u200E";
 // what to do about an error, by what it says
 function adviceFor(error) {
   const text = error.toLowerCase();
+  if (text.includes("changed by a tool")) return "adviceChanged";
   if (text.includes("not signed")) return "adviceUnsigned";
   if (/content id|hash|damaged|does not match|corrupt/.test(text)) return "adviceDamaged";
   if (/key|titlekek|title key|prod\.keys|rights id/.test(text)) return "adviceKeys";
@@ -3137,6 +3138,16 @@ function paint(row) {
     more.querySelector(".error-raw").textContent = noteText(detail);
     more.querySelector("button").textContent = t("copyDetail");
     more.querySelector("button").onclick = () => { window.runtime.ClipboardSetText(`${row.item.path}\n${detail}`); showToast(t("detailCopied")); };
+    // a file a tool changed, compressed: Rebuild makes a clean package of its original, which
+    // is still there (#171)
+    const run = state.lastRun;
+    if (row.status === "modified" && adviceFor(detail) === "adviceChanged" && !/--skip-modified/.test(detail) && run && !run.request.removeSource) {
+      const rebuild = document.createElement("button");
+      rebuild.className = "outline";
+      rebuild.textContent = t("rebuildClean");
+      rebuild.onclick = () => start("compress", { files: [row.item.path], rebuild: true, removeSource: false, watch: false, optimize: false, sparse: false, archive: false, skipModified: false });
+      more.querySelector(".error-raw").before(rebuild);
+    }
     note.after(more);
   }
   if (!row.status && state.mode === "rename" && row.preview && row.preview !== row.item.name) {
@@ -3282,6 +3293,8 @@ function settings() {
     // Compress and Recompress: the DLC left as they are, and the folder what is left goes to as
     // its turn comes
     skipDlc: $("skip-dlc").checked, moveSkipped: state.moveSkipped,
+    // Compress and Recompress: a file a tool changed left as it is (#171)
+    skipModified: $("skip-modified").checked,
   };
 }
 
@@ -4413,6 +4426,7 @@ async function main() {
   $("optimize").checked = !!chosen.optimize && !$("extra").checked;
   $("skip-sparse-updates").checked = !!chosen.skipSparseUpdates;
   $("skip-dlc").checked = !!chosen.skipDlc;
+  $("skip-modified").checked = !!chosen.skipModified;
   state.moveSkipped = text(chosen.moveSkipped);
   $("updates").checked = load("updates", true);
   $("published").checked = load("published", true);
@@ -4473,7 +4487,7 @@ async function main() {
   // the settings wait for the end of a work: they would hide its progress, Cancel and Pause
   $("open-preferences").onclick = () => { if (state.busy || state.starting) return; if (state.view !== "preferences") { state.view = "preferences"; render(); replay("enter", $("preferences")); } };
   $("remove").onchange = $("remove-dumps").onchange = $("watch").onchange = $("par2").onchange = render;
-  $("skip-sparse-updates").onchange = $("skip-dlc").onchange = () => save("settings", settings());
+  $("skip-sparse-updates").onchange = $("skip-dlc").onchange = $("skip-modified").onchange = () => save("settings", settings());
   // the folder what Compress leaves as it is goes to as its turn comes; none: it stays
   $("choose-move-skipped").onclick = async () => { const path = await app().ChooseOutput(); if (path) state.moveSkipped = path; save("settings", settings()); render(); };
   $("reset-move-skipped").onclick = () => { state.moveSkipped = ""; save("settings", settings()); render(); };
