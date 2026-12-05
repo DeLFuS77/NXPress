@@ -108,7 +108,7 @@ func RunJobs(ctx context.Context, o Options, out Output) int {
 			nupWork.Files, nupWork.Pack, nupWork.PackGames, nupWork.PackOne, nupWork.Nup = dumps, "", false, false, !o.PackNx
 			nupWork.ToNx = o.PackNx
 			// a NUP per game is named by the template of the packs of each game, as they are
-			if o.PackGames {
+			if o.PackGames || o.PackEmu {
 				nupWork.NupTemplate = o.PackName
 			}
 			failedDumps = RunJobs(ctx, nupWork, out)
@@ -123,6 +123,9 @@ func RunJobs(ctx context.Context, o Options, out Output) int {
 			o.Threads = switchfs.LimitThreads(strconv.Itoa(o.Level), o.TotalThreads, 1)
 		}
 		return OptimizeGames(ctx, o, out)
+	}
+	if action == "pack" && o.PackEmu {
+		return failedDumps + PackEmuGames(ctx, o, out)
 	}
 	if action == "pack" && o.PackGames {
 		return failedDumps + PackGames(ctx, o, out)

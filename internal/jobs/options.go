@@ -49,7 +49,10 @@ type Options struct {
 	Pack        string
 	PackGames   bool
 	// --pack-one: the files given in one pack named by packName, next to the first file or in -o
-	PackOne  bool
+	PackOne bool
+	// --pack-nup and --pack-nx: of the NSP, NSZ, XCI and XCZ files given, a NUP (a .nx with
+	// PackNx) per game for emulators and nx2-flow, with its newest update and its DLC
+	PackEmu  bool
 	PackName string
 	// --optimize (experimental): each game given with its newest update into one NSP that takes the
 	// least room installed (an NSZ with -C), see internal/optimize
@@ -196,7 +199,7 @@ var optionNames = []optionName{
 	{"--convert", 0, false, false}, {"--to-xci", 0, false, false}, {"--recompress", 0, false, false}, {"--trim", 0, false, false},
 	{"--fat32", 0, false, false}, {"--rename", 0, true, false}, {"--keep-named", 0, false, false},
 	{"--split", 0, false, false}, {"--pack", 0, true, false}, {"--pack-games", 0, false, false},
-	{"--pack-one", 0, false, false}, {"--optimize", 0, false, false}, {"--rebuild", 0, false, false}, {"--pack-name", 0, true, false}, {"--nup", 0, false, false}, {"--to-nx", 0, false, false}, {"--fix-nup-meta", 0, false, false},
+	{"--pack-one", 0, false, false}, {"--pack-nup", 0, false, false}, {"--pack-nx", 0, false, false}, {"--optimize", 0, false, false}, {"--rebuild", 0, false, false}, {"--pack-name", 0, true, false}, {"--nup", 0, false, false}, {"--to-nx", 0, false, false}, {"--fix-nup-meta", 0, false, false},
 	{"--fix-nup-icon", 0, false, false}, {"--nup-icon", 0, true, false}, {"--no-nup-icon", 0, false, false},
 	// the ones of nsz that NXPress accepts and has no use for
 	{"--long", 'L', false, true}, {"--keep", 'K', false, true}, {"--fix-padding", 'F', false, true},
@@ -415,6 +418,10 @@ func (o *Options) flag(option optionName) {
 		o.PackGames = true
 	case "--pack-one":
 		o.PackOne = true
+	case "--pack-nup":
+		o.PackEmu = true
+	case "--pack-nx":
+		o.PackEmu, o.PackNx = true, true
 	case "--optimize":
 		o.Optimize = true
 	case "--rebuild":
@@ -548,17 +555,17 @@ func (o *Options) Check() error {
 	}
 	actions := 0
 	// -C with --optimize or --rebuild makes its files NSZ: one action
-	for _, on := range []bool{o.Compress && !o.Optimize && !o.Rebuild, o.Optimize, o.Rebuild, o.Decompress, o.Convert, o.Recompress, o.Trim, o.Estimate, o.Measure, o.Fat32, o.Template != "", o.Split, o.Pack != "", o.PackGames, o.PackOne, o.Info, o.Nup, o.ToNx, o.FixNupMeta, o.FixNupIcon} {
+	for _, on := range []bool{o.Compress && !o.Optimize && !o.Rebuild, o.Optimize, o.Rebuild, o.Decompress, o.Convert, o.Recompress, o.Trim, o.Estimate, o.Measure, o.Fat32, o.Template != "", o.Split, o.Pack != "", o.PackGames, o.PackOne, o.PackEmu, o.Info, o.Nup, o.ToNx, o.FixNupMeta, o.FixNupIcon} {
 		if on {
 			actions++
 		}
 	}
 	if actions > 1 {
-		return errors.New("choose one of -C, -D, -i, --convert, --recompress, --trim, --estimate, --measure, --fat32, --rename, --split, --pack, --pack-one, --pack-games, --optimize, --rebuild, --nup, --to-nx, --fix-nup-meta and --fix-nup-icon")
+		return errors.New("choose one of -C, -D, -i, --convert, --recompress, --trim, --estimate, --measure, --fat32, --rename, --split, --pack, --pack-one, --pack-games, --pack-nup, --pack-nx, --optimize, --rebuild, --nup, --to-nx, --fix-nup-meta and --fix-nup-icon")
 	}
 	// a watch would look for new files a pack does not take, without end
-	if o.Watch && (o.Pack != "" || o.PackGames || o.PackOne || o.Nup || o.ToNx || o.Optimize) {
-		return errors.New("--watch does not go with --pack, --pack-one, --pack-games, --optimize, --nup or --to-nx: a pack is made of the files given at once")
+	if o.Watch && (o.Pack != "" || o.PackGames || o.PackOne || o.PackEmu || o.Nup || o.ToNx || o.Optimize) {
+		return errors.New("--watch does not go with --pack, --pack-one, --pack-games, --pack-nup, --pack-nx, --optimize, --nup or --to-nx: a pack is made of the files given at once")
 	}
 	// the originals are what a game is optimized again from, with a newer update
 	if o.Optimize && o.RmSource {
@@ -597,8 +604,8 @@ func (o *Options) Check() error {
 	if o.KeepNamed && o.Template == "" {
 		o.Notes = append(o.Notes, "--keep-named has no effect without --rename")
 	}
-	if o.PackName != "" && !o.PackGames && !o.PackOne && !o.Optimize {
-		o.Notes = append(o.Notes, "--pack-name has no effect without --pack-games, --pack-one or --optimize")
+	if o.PackName != "" && !o.PackGames && !o.PackOne && !o.PackEmu && !o.Optimize {
+		o.Notes = append(o.Notes, "--pack-name has no effect without --pack-games, --pack-one, --pack-nup, --pack-nx or --optimize")
 	}
 	if o.Par2 > 0 && !recoveryActions[o.Action()] {
 		o.Notes = append(o.Notes, "--par2 has no effect without a work that writes new files")
@@ -618,7 +625,7 @@ func (o *Options) Check() error {
 	if o.RmDumps && !o.Nup && o.Pack == "" && !o.PackGames && !o.PackOne {
 		o.Notes = append(o.Notes, "--rm-dumps has no effect without --nup")
 	}
-	if o.NupZstdBig && !o.Nup {
+	if o.NupZstdBig && !o.Nup && !o.PackEmu {
 		o.Notes = append(o.Notes, "--nup-zstd-big has no effect without --nup")
 	}
 	if (o.NupIcon != "" || o.NoNupIcon) && !o.Nup && !o.FixNupIcon {
@@ -845,6 +852,13 @@ Usage: nxpress [options] file or folder...
                       Given a folder, the pack of the files of each folder goes next to
                       it, not inside it: a game in a folder of its own (with its updates
                       and DLC in folders inside) gets its SuperNSP next to that folder
+  --pack-nup          of the NSP, NSZ, XCI and XCZ files given, one NUP per game for
+                      emulators and nx2-flow: the game, its newest update and all its DLC,
+                      decrypted with prod.keys. Each NCA is checked by its hashes first, and
+                      the NUP is read back whole before it gets its name (the originals go
+                      with --rm-source only then). Named by --pack-name (default
+                      "{name} [{id}][v{version}]")
+  --pack-nx           the same, into a .nx per game
   --pack-name T       the name of each pack of --pack-games and --pack-one, by the fields
                       of --rename
                       (default "{name} [{id}][v{version}] ({contents})")
@@ -910,7 +924,7 @@ func (o Options) Action() string {
 		return "split"
 	case o.Info:
 		return "info"
-	case o.Pack != "" || o.PackGames || o.PackOne:
+	case o.Pack != "" || o.PackGames || o.PackOne || o.PackEmu:
 		return "pack"
 	case o.Nup:
 		return "nup"

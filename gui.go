@@ -744,6 +744,11 @@ type PackGame struct {
 	Name   string   `json:"name"`
 	Files  []string `json:"files"`
 	Packed string   `json:"packed"`
+	// what its NUP or .nx would hold (One NUP or .nx per game): the version of the newest update,
+	// the DLC and the titles in all
+	Update int `json:"update"`
+	Dlcs   int `json:"dlcs"`
+	Titles int `json:"titles"`
 }
 
 // PackPlan tells the packs by game the files would make: the files of each game, and the pack
@@ -779,6 +784,7 @@ func (a *App) PackPlan(files []string, origins []string, output string, template
 		if game.Name == "" {
 			game.Name = filepath.Base(groups[id][0])
 		}
+		game.Update, game.Dlcs, game.Titles = jobs.EmuContents(groups[id])
 		next := jobs.PackFolder(groups[id], sources, folders)
 		if packed := jobs.PackedAlready(o, id, groups[id], next); packed != "" {
 			game.Packed = filepath.Base(packed)
@@ -864,6 +870,7 @@ type Request struct {
 	NupRawBig    bool     `json:"nupRawBig"`
 	Pack         string   `json:"pack"`
 	PackGames    bool     `json:"packGames"`
+	PackEmu      bool     `json:"packEmu"`
 	PackTemplate string   `json:"packTemplate"`
 	Origins      []string `json:"origins"`
 	Dat          string   `json:"dat"`
@@ -1005,6 +1012,8 @@ func (a *App) requestOptions(request Request) jobs.Options {
 		o.Origins = request.Origins
 		o.NupIcons, o.NupIconCrops = request.NupIcons, request.NupIconCrops
 		switch {
+		case request.PackEmu:
+			o.PackEmu, o.PackName = true, request.PackTemplate
 		case request.PackGames:
 			o.PackGames, o.PackName = true, request.PackTemplate
 		case request.Pack != "":
