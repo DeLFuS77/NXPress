@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.7.37
+
+### New
+
+- New option in Combine, "One NUP or .nx per game" (--pack-nup and --pack-nx): from NSP, NSZ, XCI and XCZ files, puts
+  together the game, its newest update and its DLC. Each file is checked as it is read.
+- A NUP of more than 64 titles has a warning: nx2-flow does not open it.
+
+### Improvements
+
+- A NUP made into a .nx keeps the name, the publisher, the version and the icon of the game.
+- Making a folder or a NUP into a .nx is faster for games with many files.
+
 ## 1.7.36
 
 ### Improvements
