@@ -65,7 +65,7 @@ func (a *App) exportPath(name string, format string) (string, error) {
 	if format == "xlsx" {
 		extension, filter = ".xlsx", wailsruntime.FileFilter{DisplayName: "Excel (*.xlsx)", Pattern: "*.xlsx"}
 	}
-	path, err := wailsruntime.SaveFileDialog(a.ctx, wailsruntime.SaveDialogOptions{
+	path, err := saveFileDialog(a.ctx, wailsruntime.SaveDialogOptions{
 		DefaultFilename: safeName(name) + extension, Filters: []wailsruntime.FileFilter{filter}, CanCreateDirectories: true,
 	})
 	if err != nil || path == "" {
@@ -216,7 +216,7 @@ func (a *App) FileReport(path string) (string, error) {
 // ExportReport asks where to save the full reports of the files given as a .txt file, one after
 // the other, and writes it; it gives the file written, "" when none was chosen.
 func (a *App) ExportReport(paths []string, name string) (string, error) {
-	path, err := wailsruntime.SaveFileDialog(a.ctx, wailsruntime.SaveDialogOptions{
+	path, err := saveFileDialog(a.ctx, wailsruntime.SaveDialogOptions{
 		DefaultFilename: safeName(name) + ".txt", Filters: []wailsruntime.FileFilter{{DisplayName: "Text (*.txt)", Pattern: "*.txt"}}, CanCreateDirectories: true,
 	})
 	if err != nil || path == "" {

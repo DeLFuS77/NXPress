@@ -16,8 +16,6 @@ import (
 
 	"github.com/DeLFuS77/NXPress/internal/selfupdate"
 	"github.com/DeLFuS77/NXPress/internal/system"
-
-	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // the latest release of NXPress, as GitHub tells it
@@ -182,7 +180,7 @@ func (a *App) InstallUpdate() error {
 	installer := selfupdate.Installer{
 		Program: program, Version: version, GOOS: runtime.GOOS, GOARCH: runtime.GOARCH, Keys: selfupdate.Keys(),
 		Progress: func(step string, done, total int64) {
-			wailsruntime.EventsEmit(a.ctx, "update-progress", map[string]any{"step": step, "done": done, "total": total})
+			emitEvent(a.ctx, "update-progress", map[string]any{"step": step, "done": done, "total": total})
 		},
 	}
 	if runtime.GOOS == "windows" && !writableBeside() {
@@ -251,7 +249,7 @@ const choresWait = versionsWait + 30*time.Second
 // how the new version is started and this window closed; variables for the tests
 var (
 	startDetached = system.StartDetached
-	quitWindow    = wailsruntime.Quit
+	quitWindow    = quitApp
 )
 
 // CancelUpdate stops the download of a new version: nothing is replaced.

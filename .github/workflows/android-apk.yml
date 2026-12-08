@@ -1,0 +1,66 @@
+name: Android APK (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Build the program for Android
+        run: |
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          GOOS=android GOARCH=arm64 CGO_ENABLED=0 go build -trimpath \
+            -ldflags="-s -w -X main.version=android-${GITHUB_SHA::7}" \
+            -o android/app/src/main/jniLibs/arm64-v8a/libnxpress.so .
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      # The same key signs every build, so each one installs over the last without uninstalling.
+      # The key is made by the first build and kept in the cache of the repository.
+      - name: Signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/nx-signing
+          key: nxpress-signing-key-v2
+
+      - name: Make the signing key if there is none
+        run: |
+          mkdir -p ~/nx-signing
+          if [ ! -f ~/nx-signing/nxpress.jks ]; then
+            keytool -genkeypair -keystore ~/nx-signing/nxpress.jks -alias nxpress \
+              -keyalg RSA -keysize 2048 -validity 36500 \
+              -storepass nxpress-test -keypass nxpress-test \
+              -dname "CN=NXPress Android test"
+          fi
+
+      - name: Build the APK
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          NX_KEYSTORE: ~/nx-signing/nxpress.jks
+        run: gradle --no-daemon assembleDebug
+
+      - name: Name the APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk NXPress-Android-test.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NXPress-Android-test
+          path: NXPress-Android-test.apk

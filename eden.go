@@ -183,7 +183,7 @@ func (a *App) EdenChooseFolder(title string) string {
 	if service == nil {
 		return edenNoFolder
 	}
-	path, err := wailsruntime.OpenDirectoryDialog(a.ctx, wailsruntime.OpenDialogOptions{Title: title})
+	path, err := openDirectoryDialog(a.ctx, wailsruntime.OpenDialogOptions{Title: title})
 	if err != nil || path == "" {
 		return ""
 	}

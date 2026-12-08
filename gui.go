@@ -40,8 +40,8 @@ var frontend embed.FS
 // gives to another NXPress go to the one open (#87, #88).
 const singleWindow = "nxpress-window-1"
 
-// runWindow opens the window with the files given, and gives the exit code once it is closed.
-func runWindow(start launch) int {
+// runWailsWindow opens the window with the files given, and gives the exit code once it is closed.
+func runWailsWindow(start launch) int {
 	app := &App{files: start.files, section: start.section, open: start.open}
 	var single *wailsoptions.SingleInstanceLock
 	if runtime.GOOS == "windows" {
@@ -275,7 +275,7 @@ func (a *App) secondInstance(data wailsoptions.SecondInstanceData) {
 	ctx := a.openedCtx
 	a.openedMutex.Unlock()
 	if ctx != nil {
-		wailsruntime.EventsEmit(ctx, "opened")
+		emitEvent(ctx, "opened")
 	}
 }
 
@@ -361,7 +361,7 @@ func (a *App) SetSendTo(on bool) error {
 
 // ChooseKeys asks for a prod.keys or a keys.txt, and makes it active.
 func (a *App) ChooseKeys() (string, error) {
-	path, err := wailsruntime.OpenFileDialog(a.ctx, wailsruntime.OpenDialogOptions{
+	path, err := openFileDialog(a.ctx, wailsruntime.OpenDialogOptions{
 		Title:   "prod.keys",
 		Filters: []wailsruntime.FileFilter{{DisplayName: "Keys (*.keys, *.txt)", Pattern: "*.keys;*.txt"}},
 	})
@@ -453,7 +453,7 @@ func (a *App) ChooseFiles(mode string) ([]Item, error) {
 			patterns = append(patterns, "*"+extension)
 		}
 	}
-	paths, err := wailsruntime.OpenMultipleFilesDialog(a.ctx, wailsruntime.OpenDialogOptions{
+	paths, err := openMultipleFilesDialog(a.ctx, wailsruntime.OpenDialogOptions{
 		Filters: []wailsruntime.FileFilter{{DisplayName: strings.ToUpper(strings.Join(patterns, ", ")), Pattern: strings.Join(patterns, ";")}},
 	})
 	if err != nil || len(paths) == 0 {
@@ -464,7 +464,7 @@ func (a *App) ChooseFiles(mode string) ([]Item, error) {
 
 // ChooseFolder asks for a folder, and gives the files of the mode in it.
 func (a *App) ChooseFolder(mode string) ([]Item, error) {
-	path, err := wailsruntime.OpenDirectoryDialog(a.ctx, wailsruntime.OpenDialogOptions{})
+	path, err := openDirectoryDialog(a.ctx, wailsruntime.OpenDialogOptions{})
 	if err != nil || path == "" {
 		return nil, err
 	}
@@ -473,7 +473,7 @@ func (a *App) ChooseFolder(mode string) ([]Item, error) {
 
 // ChooseOutput asks for the folder of the new files.
 func (a *App) ChooseOutput() (string, error) {
-	return wailsruntime.OpenDirectoryDialog(a.ctx, wailsruntime.OpenDialogOptions{CanCreateDirectories: true})
+	return openDirectoryDialog(a.ctx, wailsruntime.OpenDialogOptions{CanCreateDirectories: true})
 }
 
 // Describe gives the main title of a file, with its icon, to show it in the list: with
@@ -605,7 +605,7 @@ func (a *App) ChooseNupIcon(path string, title string, replace bool) (string, er
 	if a.working() {
 		return "", errors.New("wait for the work to end")
 	}
-	image, err := wailsruntime.OpenFileDialog(a.ctx, wailsruntime.OpenDialogOptions{
+	image, err := openFileDialog(a.ctx, wailsruntime.OpenDialogOptions{
 		Title:   title,
 		Filters: []wailsruntime.FileFilter{{DisplayName: "Image (*.png, *.jpg, *.jpeg, *.webp, *.bmp, *.gif)", Pattern: "*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif"}},
 	})
@@ -684,7 +684,7 @@ func readCoverFile(path string) ([]byte, error) {
 // the page, for the NUP a dump folder is combined into; it is read and made the icon it would be,
 // so an image that cannot be one is told at once. Nil when none is chosen.
 func (a *App) ChooseCoverImage(title string) (*CoverImage, error) {
-	path, err := wailsruntime.OpenFileDialog(a.ctx, wailsruntime.OpenDialogOptions{
+	path, err := openFileDialog(a.ctx, wailsruntime.OpenDialogOptions{
 		Title:   title,
 		Filters: []wailsruntime.FileFilter{{DisplayName: "Image (*.png, *.jpg, *.jpeg, *.webp, *.bmp, *.gif, *.avif, *.ico)", Pattern: "*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif;*.avif;*.ico"}},
 	})
@@ -810,14 +810,14 @@ func (a *App) DefaultTemplate() string {
 
 // ChooseDat asks for a DAT file.
 func (a *App) ChooseDat() (string, error) {
-	return wailsruntime.OpenFileDialog(a.ctx, wailsruntime.OpenDialogOptions{
+	return openFileDialog(a.ctx, wailsruntime.OpenDialogOptions{
 		Filters: []wailsruntime.FileFilter{{DisplayName: "DAT (*.dat, *.xml)", Pattern: "*.dat;*.xml"}},
 	})
 }
 
 // ChooseSound asks for the sound played when the work is done.
 func (a *App) ChooseSound() (string, error) {
-	return wailsruntime.OpenFileDialog(a.ctx, wailsruntime.OpenDialogOptions{
+	return openFileDialog(a.ctx, wailsruntime.OpenDialogOptions{
 		Filters: []wailsruntime.FileFilter{{DisplayName: "Sound (*.wav, *.mp3, *.ogg, *.m4a)", Pattern: "*.wav;*.mp3;*.ogg;*.m4a"}},
 	})
 }
@@ -1202,13 +1202,13 @@ var closeWait = 10 * time.Second
 func (a *App) beforeClose(ctx context.Context) bool {
 	if a.working() && !a.closeConfirmed.Load() {
 		if a.pageAsksClose() {
-			wailsruntime.EventsEmit(ctx, "closeAsked")
+			emitEvent(ctx, "closeAsked")
 			return true
 		}
 		question, yes, no := a.closeQuestion()
 		// Windows names the buttons in its own language and answers "Yes"; the others give back
 		// the button chosen
-		answer, err := wailsruntime.MessageDialog(ctx, wailsruntime.MessageDialogOptions{
+		answer, err := messageDialog(ctx, wailsruntime.MessageDialogOptions{
 			Type:    wailsruntime.QuestionDialog,
 			Title:   "NXPress",
 			Message: question,
@@ -1233,7 +1233,7 @@ func (a *App) pageAsksClose() bool {
 // are stopped as the window closes.
 func (a *App) ConfirmClose() {
 	a.closeConfirmed.Store(true)
-	wailsruntime.Quit(a.ctx)
+	quitApp(a.ctx)
 }
 
 // CloseTexts are the words of the question asked as the window closes with files at work, in the
@@ -1376,7 +1376,7 @@ func (a *App) SetTaskbar(state string, done float64, total float64) {
 func (a *App) Notify(title string, body string) {
 	a.notices.Do(func() { a.noticesReady = a.readyNotices() })
 	if a.noticesReady {
-		wailsruntime.SendNotification(a.ctx, wailsruntime.NotificationOptions{ID: "nxpress-done", Title: title, Body: body})
+		sendNotification(a.ctx, wailsruntime.NotificationOptions{ID: "nxpress-done", Title: title, Body: body})
 	}
 }
 
@@ -1388,13 +1388,13 @@ func (a *App) readyNotices() bool {
 	if runtime.GOOS == "windows" && portable.Folder() != "" {
 		return false
 	}
-	wailsruntime.InitializeNotifications(a.ctx)
-	if !wailsruntime.IsNotificationAvailable(a.ctx) {
+	initializeNotifications(a.ctx)
+	if !isNotificationAvailable(a.ctx) {
 		return false
 	}
 	if runtime.GOOS == "darwin" {
-		if allowed, err := wailsruntime.CheckNotificationAuthorization(a.ctx); err != nil || !allowed {
-			allowed, err = wailsruntime.RequestNotificationAuthorization(a.ctx)
+		if allowed, err := checkNotificationAuthorization(a.ctx); err != nil || !allowed {
+			allowed, err = requestNotificationAuthorization(a.ctx)
 			return err == nil && allowed
 		}
 	}
@@ -1510,7 +1510,7 @@ func (a *App) ShowFile(path string) {
 }
 
 // emit sends an event to the page.
-var emit = wailsruntime.EventsEmit
+var emit = emitEvent
 
 // window sends the progress and the results of the files to the page.
 type window struct {
@@ -1676,5 +1676,5 @@ func (w *window) Measured(report jobs.MeasureReport) {
 
 // openURL opens a page in the browser of the system.
 func openURL(ctx context.Context, url string) {
-	wailsruntime.BrowserOpenURL(ctx, url)
+	browserOpenURL(ctx, url)
 }

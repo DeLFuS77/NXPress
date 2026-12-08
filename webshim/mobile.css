@@ -1,0 +1,71 @@
+/* The page of NXPress on a phone: the menu goes along the top, and the work and its settings
+   follow one under the other. Added to style.css, which stays as it is. */
+@media (max-width: 760px) {
+  html, body { height: auto; min-height: 100%; }
+  body { display: block; -webkit-text-size-adjust: 100%; }
+  main { display: block; min-height: 0; }
+
+  /* the menu: a row of tiles, the settings at its end */
+  nav {
+    width: auto; flex-direction: row; align-items: center; gap: 6px; overflow-x: auto; overflow-y: hidden;
+    border-right: 0; border-bottom: 1px solid var(--line); padding: 8px 10px;
+    position: sticky; top: 0; z-index: 20; scrollbar-width: none;
+  }
+  nav::-webkit-scrollbar { display: none; }
+  #modes { display: flex; flex-direction: row; gap: 6px; flex: none; }
+  nav .group, nav button > span:not(.tile), nav .side-keys, .side-item b, nav button small { display: none !important; }
+  nav button { padding: 4px !important; justify-content: center; flex: none; }
+  nav .tile { width: 40px; height: 40px; border-radius: 11px; }
+  .side-foot { display: flex; flex-direction: row; gap: 6px; flex: none; margin: 0 0 0 4px; padding: 0 0 0 10px; border-left: 1px solid var(--line); border-top: 0; }
+  nav .side-unofficial { display: none; }
+
+  /* the work and the settings, one under the other */
+  #work { width: auto; min-width: 0; overflow: visible; }
+  aside { width: auto; border-left: 0; border-top: 1px solid var(--line); overflow: visible; padding: 16px 14px; }
+  .page-head, .actions, .toolbar { padding-left: 14px; padding-right: 14px; }
+  #drop { margin: 10px 14px; }
+  h1 { font-size: 20px; }
+
+  /* touch: bigger things to press */
+  button { min-height: 40px; }
+  button.icon, button.quiet.icon { min-width: 40px; }
+  input[type=checkbox], input[type=radio] { width: 20px; height: 20px; }
+  input[type=range] { min-height: 32px; }
+  .pref-columns { grid-template-columns: minmax(0, 1fr); }
+  #preferences .pref-page { max-width: none; padding-left: 14px; padding-right: 14px; }
+
+  /* a setting with a switch of choices: the choices go under the words */
+  .pref-item:has(> .segmented) { flex-wrap: wrap; }
+  .pref-item:has(> .segmented) > .pref-text { flex: 1 1 100%; }
+  .pref-item > .segmented { width: 100%; }
+  .pref-item > .segmented > button { flex: 1; }
+
+  /* no dragging on a phone: the choice of files is the way */
+  #drop .big, #drop .drop-or { }
+
+  /* the list of files, a card for each: the name takes the whole width and the rest goes under it,
+     so a long note in one column cannot squeeze the name to a letter wide */
+  table#files:not(.grid), table#files:not(.grid) tbody { display: block; width: 100%; }
+  table#files:not(.grid) thead { display: block; }
+  table#files:not(.grid) thead tr { display: flex; flex-wrap: wrap; padding: 0 4px; }
+  table#files:not(.grid) thead th { display: block; flex: 0 1 auto; padding: 8px; }
+  table#files:not(.grid) thead th:first-child { flex: 1 1 auto; }
+  table#files:not(.grid) tbody tr { display: flex; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--line); padding: 2px 0; }
+  table#files:not(.grid) tbody td { display: block; border: 0; padding: 6px 12px; min-width: 0; white-space: normal; }
+  table#files:not(.grid) td.name { flex: 1 1 100%; order: 1; }
+  table#files:not(.grid) td.size { order: 2; padding-top: 0; }
+  table#files:not(.grid) td.state { order: 3; flex: 1 1 0; padding-top: 0; overflow-wrap: anywhere; }
+  table#files:not(.grid) td.remove { order: 4; margin-left: auto; padding-top: 0; }
+  .grid-box, #files { max-width: 100%; }
+
+  /* a card of a NUP: the icon smaller, the packages one under the other */
+  .file-card:has(.nup-packages) { max-width: none; }
+  .file-card.has-icon { grid-template-columns: 48px minmax(0, 1fr); column-gap: 10px; }
+  .file-card .nup-icon { width: 48px; height: 48px; }
+  .nup-packages li > .who { flex: 1 1 100%; }
+  .nup-packages .stats { flex: 1 1 100%; margin-left: 0; justify-content: space-between; gap: 6px; }
+  .nup-packages .stat { min-width: 0; flex: 1; white-space: normal; }
+
+  /* the cards of the grid view: two to a row */
+  table.grid tbody { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; padding: 10px; }
+}
