@@ -40,6 +40,8 @@ var Takes = map[string][]string{
 	// with the files in parts, to make them whole
 	"fat32": {".nsp", ".nsz", ".xci", ".xcz", ".nup", ".nx", splitFiles},
 	"split": {".nsp", ".nsz", ".xci", ".xcz", ".nup", emulatorSplit},
+	// the contents of a game taken out in a folder
+	"unpack": {".nsp", ".nsz", ".xci", ".xcz", ".nup", emulatorSplit},
 	"info":  {".nsp", ".nsz", ".xci", ".xcz", ".nup", ".nx", emulatorSplit},
 	// the NUP files whose metadata is counted from 0
 	"fixmeta": {".nup"},
@@ -619,7 +621,7 @@ func doJob(ctx context.Context, action string, path string, o Options, threads i
 			return "", note, err
 		case "verify":
 			return verifyNup(ctx, path, o, out)
-		case "decompress":
+		case "decompress", "unpack":
 			return unpackNup(ctx, path, o, threads, out)
 		case "split":
 			return splitNup(ctx, path, o, threads, out)
@@ -666,6 +668,8 @@ func doJob(ctx context.Context, action string, path string, o Options, threads i
 		return rename(ctx, path, o, out)
 	case "split":
 		return split(ctx, path, o, out)
+	case "unpack":
+		return unpackContents(ctx, path, o, threads, out)
 	case "info":
 		note, err := info(path, o.Versions, out)
 		return "", note, err

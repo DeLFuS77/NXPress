@@ -1,7 +1,7 @@
 "use strict";
 
 texts.ja = {
-  compress: "圧縮", decompress: "展開", recompress: "再圧縮", trim: "スリム化", verify: "検証", convert: "変換", split: "分割", pack: "まとめる", info: "詳細", fat32: "FAT32", rename: "名前変更",
+  compress: "圧縮", decompress: "展開", recompress: "再圧縮", trim: "スリム化", verify: "検証", convert: "変換", split: "分割", unpack: "抽出", pack: "まとめる", info: "詳細", fat32: "FAT32", rename: "名前変更",
   aboutCompress: "NSP と XCI を NSZ と XCZ に。各ファイルは名前が付く前に検証されます。",
   aboutDecompress: "NSZ を NSP に、XCZ を XCI に。ゲームのハッシュで検証します。 NUP はフォルダーに戻し、各ファイルを SHA-256 で検証します。",
   aboutRecompress: "NSZ と XCZ をソリッドまたはブロックで、別のレベルで書き直します。NSP を経由せず、キーも不要です。新しいコピーの検証後に元のファイルを置き換えます（別のフォルダーを選んだ場合を除く）。",
@@ -43,7 +43,7 @@ texts.ja = {
   levelHint: l => l === 18 ? "最大圧縮。nsz の既定のレベルです。ファイルは小さく、時間がかかります。最高の 19 はわずかに小さくなるだけで、さらに遅くなります。" : l === 19 ? "最大圧縮、最高レベル：ファイルは最も小さく、最も時間がかかります。" : l >= 15 ? "最大圧縮：ファイルは最も小さく、最も時間がかかります。" : l >= 7 ? "標準圧縮：バランスの良い設定です。" : "軽め：速いですが、ファイルは少し大きくなります。",
   groupSpace: "容量", groupOrganize: "整理", groupCheck: "確認",
   hintCompress: "NSP → NSZ, XCI → XCZ", hintDecompress: "NSZ → NSP, XCZ → XCI", hintRecompress: "レベルや種類を変更", hintTrim: "パディングとデルタ",
-  hintPack: "ファイル → SuperNSP/XCI", hintSplit: "SuperNSP/XCI → タイトル", hintPackNup: "フォルダー → NUP/.nx", hintSplitNup: "NUP → フォルダー", splitTake: "取り出す：", splitIcon: "アイコン", editName: "名前を変更…", saveName: "保存", nameChanged: "NUP の名前を変更しました。", pickRow: "このファイルを作業に含める", pickAll: "すべて選ぶ／選ばない", pickNone: "一覧から少なくとも 1 つのファイルを選んでください。", coverReplace: "アイコンを置き換える", coverOwn: "ゲームのデータにあるアイコン · 別のものを選ばない限り NUP はこれを使います", exportReport: "詳細レポート (.txt)", reportOf: name => "「" + name + "」の詳細レポート", reportReading: "ファイルを読み込み中…", reportOpen: "詳細レポート", fullReportCopied: "詳細レポートをコピーしました。", reportCopy: "コピー", reportSave: ".txt で保存", reportClose: "閉じる", imageUnreadable: "この画像はウィンドウで読み込めません。", hintConvert: "XCI ↔ NSP, XCZ ↔ NSZ", convertToNsp: "XCI と XCZ を NSP と NSZ に", convertToNspHint: "ゲームカードのファイルをそのまま NSP に入れます。", convertToCard: "NSP と NSZ を XCI と XCZ に", convertToCardHint: "ファイルを NXPress が書いたヘッダー（Nintendo の署名なし）のゲームカードに入れます。XCI を読めるインストーラーとエミュレーター向けです。", hintVerify: "ハッシュと署名", hintInfo: "ゲームとファイルの情報",
+  hintPack: "ファイル → SuperNSP/XCI", hintSplit: "SuperNSP/XCI → タイトル", hintUnpack: "ExeFS, RomFS, …", hintPackNup: "フォルダー → NUP/.nx", hintSplitNup: "NUP → フォルダー", splitTake: "取り出す：", splitIcon: "アイコン", editName: "名前を変更…", saveName: "保存", nameChanged: "NUP の名前を変更しました。", pickRow: "このファイルを作業に含める", pickAll: "すべて選ぶ／選ばない", pickNone: "一覧から少なくとも 1 つのファイルを選んでください。", coverReplace: "アイコンを置き換える", coverOwn: "ゲームのデータにあるアイコン · 別のものを選ばない限り NUP はこれを使います", exportReport: "詳細レポート (.txt)", reportOf: name => "「" + name + "」の詳細レポート", reportReading: "ファイルを読み込み中…", reportOpen: "詳細レポート", fullReportCopied: "詳細レポートをコピーしました。", reportCopy: "コピー", reportSave: ".txt で保存", reportClose: "閉じる", imageUnreadable: "この画像はウィンドウで読み込めません。", hintConvert: "XCI ↔ NSP, XCZ ↔ NSZ", convertToNsp: "XCI と XCZ を NSP と NSZ に", convertToNspHint: "ゲームカードのファイルをそのまま NSP に入れます。", convertToCard: "NSP と NSZ を XCI と XCZ に", convertToCardHint: "ファイルを NXPress が書いたヘッダー（Nintendo の署名なし）のゲームカードに入れます。XCI を読めるインストーラーとエミュレーター向けです。", hintVerify: "ハッシュと署名", hintInfo: "ゲームとファイルの情報",
   cardOrigin: "パッケージ", originKinds: {"published": "配信されたまま", "card": "ゲームカードのダンプ", "from-card": "ゲームカードから変換", "to-card": "ダウンロードから変換", "homebrew": "自作ソフト (homebrew)", "modified": "ツールで変更", "incomplete": "不完全"},
   originHelps: {"published": "ファイルは eShop が配信するとおりです: Nintendo の署名付きダウンロードで、各 rights ID のチケットがあります。", "card": "ゲームカードのファイルを持つ XCI で、カードをダンプしたままです。", "from-card": "ゲームカード用に作られたファイルの NSP です: XCI から変換されました。", "to-card": "ダウンロード用に作られたファイルの XCI です: NSP から変換されました。", "homebrew": "どのファイルにも Nintendo の署名も rights ID もありません: Nintendo ではなく作者が作ったものです。", "modified": "ツールが一部のファイルを書き換えたか、チケットを取り除きました: インストールには sigpatches が必要です。", "incomplete": "メタデータにあるファイル、または rights ID のチケットが入っていません: インストールや起動ができないかもしれません。"},
   originMissing: list => "不足: " + list, missingNca: (kind, id) => `${id} の ${kind} NCA`, missingTicket: id => `${id} のチケット`,
@@ -58,7 +58,7 @@ texts.ja = {
   packOneName: "新しいファイルの名前",
   packGames: "ゲームごとに SuperNSP か SuperXCI", packGamesHint: "各ゲームをアップデートと DLC ごとに 1 つのファイルにまとめ、テンプレートで名前を付けます。コレクション全体を渡せます。ファイルが 1 つだけのゲームはそのままです。",
   packOne: "すべてを 1 つのファイルに", packOneHint: "渡したファイルをすべて 1 つの SuperNSP に(XCI ならそのカートリッジにアップデートと DLC を入れます)。", packEmu: "ゲームごとに NUP または .nx", packEmuHint: "エミュレーターと nx2-flow 用: 各ゲームを最新のアップデートと DLC と一緒に、すぐ遊べる形に。prod.keys が必要です。", newTag: "新機能", packTemplate: "各 SuperNSP・SuperXCI の名前", nextToFiles: "ファイルの隣",
-  start: m => ({ compress: "圧縮", decompress: "展開", recompress: "再圧縮", trim: "スリム化", verify: "検証", convert: "変換", split: "分割", pack: "まとめる", info: "詳細を表示", fat32: "分割または結合", rename: "テンプレートで名前変更" })[m],
+  start: m => ({ compress: "圧縮", decompress: "展開", recompress: "再圧縮", trim: "スリム化", verify: "検証", convert: "変換", split: "分割", unpack: "内容を抽出", pack: "まとめる", info: "詳細を表示", fat32: "分割または結合", rename: "テンプレートで名前変更" })[m],
   estimateButton: "見積もり",
   datTitle: "DAT と照合", noDat: "なし：内容のハッシュのみ",
   datHint: "No-Intro などの DAT には既知のダンプのサイズとハッシュが載っています。各ファイルがその一つかどうかを表示します。",

@@ -46,6 +46,8 @@ type Options struct {
 	VerifyLevel string
 	Levels      bool
 	Split       bool
+	// --unpack: the contents of each game (ExeFS, RomFS, control, legal) taken out in a folder
+	Unpack bool
 	Pack        string
 	PackGames   bool
 	// --pack-one: the files given in one pack named by packName, next to the first file or in -o
@@ -198,7 +200,7 @@ var optionNames = []optionName{
 	{"--version", 0, false, false}, {"--help", 'h', false, true},
 	{"--convert", 0, false, false}, {"--to-xci", 0, false, false}, {"--recompress", 0, false, false}, {"--trim", 0, false, false},
 	{"--fat32", 0, false, false}, {"--rename", 0, true, false}, {"--keep-named", 0, false, false},
-	{"--split", 0, false, false}, {"--pack", 0, true, false}, {"--pack-games", 0, false, false},
+	{"--split", 0, false, false}, {"--unpack", 0, false, false}, {"--pack", 0, true, false}, {"--pack-games", 0, false, false},
 	{"--pack-one", 0, false, false}, {"--pack-nup", 0, false, false}, {"--pack-nx", 0, false, false}, {"--optimize", 0, false, false}, {"--rebuild", 0, false, false}, {"--pack-name", 0, true, false}, {"--nup", 0, false, false}, {"--to-nx", 0, false, false}, {"--fix-nup-meta", 0, false, false},
 	{"--fix-nup-icon", 0, false, false}, {"--nup-icon", 0, true, false}, {"--no-nup-icon", 0, false, false},
 	// the ones of nsz that NXPress accepts and has no use for
@@ -414,6 +416,8 @@ func (o *Options) flag(option optionName) {
 		o.Levels = true
 	case "--split":
 		o.Split = true
+	case "--unpack":
+		o.Unpack = true
 	case "--pack-games":
 		o.PackGames = true
 	case "--pack-one":
@@ -555,13 +559,13 @@ func (o *Options) Check() error {
 	}
 	actions := 0
 	// -C with --optimize or --rebuild makes its files NSZ: one action
-	for _, on := range []bool{o.Compress && !o.Optimize && !o.Rebuild, o.Optimize, o.Rebuild, o.Decompress, o.Convert, o.Recompress, o.Trim, o.Estimate, o.Measure, o.Fat32, o.Template != "", o.Split, o.Pack != "", o.PackGames, o.PackOne, o.PackEmu, o.Info, o.Nup, o.ToNx, o.FixNupMeta, o.FixNupIcon} {
+	for _, on := range []bool{o.Compress && !o.Optimize && !o.Rebuild, o.Optimize, o.Rebuild, o.Decompress, o.Convert, o.Recompress, o.Trim, o.Estimate, o.Measure, o.Fat32, o.Template != "", o.Split, o.Unpack, o.Pack != "", o.PackGames, o.PackOne, o.PackEmu, o.Info, o.Nup, o.ToNx, o.FixNupMeta, o.FixNupIcon} {
 		if on {
 			actions++
 		}
 	}
 	if actions > 1 {
-		return errors.New("choose one of -C, -D, -i, --convert, --recompress, --trim, --estimate, --measure, --fat32, --rename, --split, --pack, --pack-one, --pack-games, --pack-nup, --pack-nx, --optimize, --rebuild, --nup, --to-nx, --fix-nup-meta and --fix-nup-icon")
+		return errors.New("choose one of -C, -D, -i, --convert, --recompress, --trim, --estimate, --measure, --fat32, --rename, --split, --unpack, --pack, --pack-one, --pack-games, --pack-nup, --pack-nx, --optimize, --rebuild, --nup, --to-nx, --fix-nup-meta and --fix-nup-icon")
 	}
 	// a watch would look for new files a pack does not take, without end
 	if o.Watch && (o.Pack != "" || o.PackGames || o.PackOne || o.PackEmu || o.Nup || o.ToNx || o.Optimize) {
@@ -837,6 +841,7 @@ Usage: nxpress [options] file or folder...
   --keep-named        with --rename, leave the files whose name has their title ID in
                       brackets, as you named them
   --split             split multi-title files (SuperNSP) into one file per title
+  --unpack            take the contents of each game (ExeFS, RomFS, control, legal) out in a folder; NUP files whole
   --pack FILE         merge the files given into one multi-title file (SuperNSP): an
                       NSP when they are all NSP, an NSZ when one of them is an NSZ; of a
                       title given twice, the newest version is kept (a SuperNSP and a
@@ -922,6 +927,8 @@ func (o Options) Action() string {
 		return "rename"
 	case o.Split:
 		return "split"
+	case o.Unpack:
+		return "unpack"
 	case o.Info:
 		return "info"
 	case o.Pack != "" || o.PackGames || o.PackOne || o.PackEmu:

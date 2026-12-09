@@ -1,7 +1,7 @@
 "use strict";
 
 texts.zh = {
-  compress: "压缩", decompress: "解压", recompress: "重新压缩", trim: "精简", verify: "校验", convert: "转换", split: "拆分", pack: "合并", info: "详情", fat32: "FAT32", rename: "重命名",
+  compress: "压缩", decompress: "解压", recompress: "重新压缩", trim: "精简", verify: "校验", convert: "转换", split: "拆分", unpack: "提取", pack: "合并", info: "详情", fat32: "FAT32", rename: "重命名",
   aboutCompress: "将 NSP 和 XCI 压缩为 NSZ 和 XCZ。每个文件在得到正式名称前都会校验。",
   aboutDecompress: "将 NSZ 解压为 NSP，XCZ 解压为 XCI，并用游戏的哈希校验。 NUP 会还原为文件夹，并按 SHA-256 校验每个文件。",
   aboutRecompress: "以固实或分块方式、用另一个等级重新写入 NSZ 和 XCZ：不经过 NSP，也不需要密钥。新副本校验通过后替换原文件，除非你选择了其他文件夹。",
@@ -43,7 +43,7 @@ texts.zh = {
   levelHint: l => l === 18 ? "最大压缩，nsz 的默认级别：文件小，速度较慢。最高的 19 级几乎不会更小，而且更慢。" : l === 19 ? "最大压缩，最高级别：文件最小，速度最慢。" : l >= 15 ? "最大压缩：文件最小，速度最慢。" : l >= 7 ? "中等压缩：兼顾速度和体积。" : "轻度压缩：速度快，文件稍大。",
   groupSpace: "空间", groupOrganize: "整理", groupCheck: "检查",
   hintCompress: "NSP → NSZ, XCI → XCZ", hintDecompress: "NSZ → NSP, XCZ → XCI", hintRecompress: "更改等级或类型", hintTrim: "填充和增量",
-  hintPack: "文件 → SuperNSP/XCI", hintSplit: "SuperNSP/XCI → 各标题", hintPackNup: "文件夹 → NUP/.nx", hintSplitNup: "NUP → 文件夹", splitTake: "取出：", splitIcon: "图标", editName: "修改名称…", saveName: "保存", nameChanged: "已修改 NUP 中的名称。", pickRow: "在任务中包含此文件", pickAll: "全选或全不选", pickNone: "请至少从列表中选择一个文件。", coverReplace: "替换图标", coverOwn: "游戏数据中的图标 · 除非你另选一个，NUP 会保留它", exportReport: "完整报告 (.txt)", reportOf: name => "“" + name + "”的完整报告", reportReading: "正在读取文件…", reportOpen: "完整报告", fullReportCopied: "已复制完整报告。", reportCopy: "复制", reportSave: "另存为 .txt", reportClose: "关闭", imageUnreadable: "窗口无法读取此图片。", hintConvert: "XCI ↔ NSP, XCZ ↔ NSZ", convertToNsp: "XCI 和 XCZ 转为 NSP 和 NSZ", convertToNspHint: "卡带中的文件原样放入 NSP。", convertToCard: "NSP 和 NSZ 转为 XCI 和 XCZ", convertToCardHint: "文件放入一个由 NXPress 写入头部的卡带（没有任天堂签名），供能读取 XCI 的安装器和模拟器使用。", hintVerify: "哈希和签名", hintInfo: "游戏和文件信息",
+  hintPack: "文件 → SuperNSP/XCI", hintSplit: "SuperNSP/XCI → 各标题", hintUnpack: "ExeFS, RomFS, …", hintPackNup: "文件夹 → NUP/.nx", hintSplitNup: "NUP → 文件夹", splitTake: "取出：", splitIcon: "图标", editName: "修改名称…", saveName: "保存", nameChanged: "已修改 NUP 中的名称。", pickRow: "在任务中包含此文件", pickAll: "全选或全不选", pickNone: "请至少从列表中选择一个文件。", coverReplace: "替换图标", coverOwn: "游戏数据中的图标 · 除非你另选一个，NUP 会保留它", exportReport: "完整报告 (.txt)", reportOf: name => "“" + name + "”的完整报告", reportReading: "正在读取文件…", reportOpen: "完整报告", fullReportCopied: "已复制完整报告。", reportCopy: "复制", reportSave: "另存为 .txt", reportClose: "关闭", imageUnreadable: "窗口无法读取此图片。", hintConvert: "XCI ↔ NSP, XCZ ↔ NSZ", convertToNsp: "XCI 和 XCZ 转为 NSP 和 NSZ", convertToNspHint: "卡带中的文件原样放入 NSP。", convertToCard: "NSP 和 NSZ 转为 XCI 和 XCZ", convertToCardHint: "文件放入一个由 NXPress 写入头部的卡带（没有任天堂签名），供能读取 XCI 的安装器和模拟器使用。", hintVerify: "哈希和签名", hintInfo: "游戏和文件信息",
   cardOrigin: "包类型", originKinds: {"published": "原版发布", "card": "游戏卡带转储", "from-card": "由卡带转换", "to-card": "由下载版转换", "homebrew": "自制软件", "modified": "被工具修改", "incomplete": "不完整"},
   originHelps: {"published": "文件与 eShop 提供的一致：Nintendo 签名的下载版，并带有每个 rights ID 的 ticket。", "card": "包含游戏卡带文件的 XCI，与转储时一致。", "from-card": "文件为卡带制作的 NSP：由 XCI 转换而来。", "to-card": "文件为下载版制作的 XCI：由 NSP 转换而来。", "homebrew": "没有任何文件带 Nintendo 签名或 rights ID：由作者制作，而非 Nintendo。", "modified": "有工具重写了部分文件或移除了 ticket：安装需要 sigpatches。", "incomplete": "缺少元数据列出的文件或某个 rights ID 的 ticket：可能无法安装或启动。"},
   originMissing: list => "缺少：" + list, missingNca: (kind, id) => `${id} 的 ${kind} NCA`, missingTicket: id => `${id} 的 ticket`,
@@ -58,7 +58,7 @@ texts.zh = {
   packOneName: "新文件的名称",
   packGames: "每个游戏一个 SuperNSP 或 SuperXCI", packGamesHint: "每个游戏连同其更新和 DLC 合成一个文件,按模板命名。可以放入整个收藏:只有一个文件的游戏保持原样。",
   packOne: "全部合成一个文件", packOneHint: "把所有文件合成一个 SuperNSP(若有 XCI,则把更新和 DLC 放进该卡带)。", packEmu: "每个游戏一个 NUP 或 .nx", packEmuHint: "用于模拟器和 nx2-flow：每个游戏连同最新更新和 DLC，可直接游玩。需要你的 prod.keys。", newTag: "新", packTemplate: "每个 SuperNSP 或 SuperXCI 的名称", nextToFiles: "文件旁边",
-  start: m => ({ compress: "压缩", decompress: "解压", recompress: "重新压缩", trim: "精简", verify: "校验", convert: "转换", split: "拆分", pack: "合并", info: "查看详情", fat32: "分片或合并", rename: "按模板重命名" })[m],
+  start: m => ({ compress: "压缩", decompress: "解压", recompress: "重新压缩", trim: "精简", verify: "校验", convert: "转换", split: "拆分", unpack: "提取内容", pack: "合并", info: "查看详情", fat32: "分片或合并", rename: "按模板重命名" })[m],
   estimateButton: "估算",
   datTitle: "与 DAT 比对", noDat: "无：仅校验内容哈希",
   datHint: "No-Intro 等的 DAT 列出每个已知转储的大小和哈希：会告诉你每个文件是否在其中。",

@@ -1,7 +1,7 @@
 "use strict";
 
 texts.ko = {
-  compress: "압축", decompress: "압축 해제", recompress: "다시 압축", trim: "다듬기", verify: "검증", convert: "변환", split: "분리", pack: "합치기", info: "세부 정보", fat32: "FAT32", rename: "이름 바꾸기",
+  compress: "압축", decompress: "압축 해제", recompress: "다시 압축", trim: "다듬기", verify: "검증", convert: "변환", split: "분리", unpack: "추출", pack: "합치기", info: "세부 정보", fat32: "FAT32", rename: "이름 바꾸기",
   aboutCompress: "NSP와 XCI를 NSZ와 XCZ로. 모든 파일은 이름을 받기 전에 검증됩니다.",
   aboutDecompress: "NSZ를 NSP로, XCZ를 XCI로. 게임의 해시로 검증합니다. NUP는 폴더로 되돌리며 각 파일을 SHA-256으로 검증해요.",
   aboutRecompress: "NSZ와 XCZ 파일을 솔리드 또는 블록으로, 다른 레벨로 다시 씁니다. NSP를 거치지 않고 키도 필요 없습니다. 새 사본이 검증되면 원본을 대체합니다(다른 폴더를 고른 경우 제외).",
@@ -43,7 +43,7 @@ texts.ko = {
   levelHint: l => l === 18 ? "최대 압축, nsz의 기본 레벨: 파일이 작고 느림. 최고인 19는 거의 더 작아지지 않고 더 느림." : l === 19 ? "최대 압축, 최고 레벨: 가장 작은 파일, 가장 느림." : l >= 15 ? "최대 압축: 가장 작은 파일, 가장 느림." : l >= 7 ? "보통 압축: 적당한 균형." : "가벼운 압축: 빠르지만 파일이 조금 큼.",
   groupSpace: "공간", groupOrganize: "정리", groupCheck: "확인",
   hintCompress: "NSP → NSZ, XCI → XCZ", hintDecompress: "NSZ → NSP, XCZ → XCI", hintRecompress: "레벨이나 방식 변경", hintTrim: "채움 영역과 델타",
-  hintPack: "파일 → SuperNSP/XCI", hintSplit: "SuperNSP/XCI → 타이틀", hintPackNup: "폴더 → NUP/.nx", hintSplitNup: "NUP → 폴더", splitTake: "꺼낼 것:", splitIcon: "아이콘", editName: "이름 변경…", saveName: "저장", nameChanged: "NUP의 이름을 바꿨습니다.", pickRow: "이 파일을 작업에 포함", pickAll: "모두 선택 또는 해제", pickNone: "목록에서 파일을 하나 이상 선택하세요.", coverReplace: "아이콘 바꾸기", coverOwn: "게임 데이터에 있는 아이콘 · 다른 것을 고르지 않으면 NUP가 그대로 씁니다", exportReport: "전체 보고서 (.txt)", reportOf: name => "“" + name + "”의 전체 보고서", reportReading: "파일을 읽는 중…", reportOpen: "전체 보고서", fullReportCopied: "전체 보고서를 복사했습니다.", reportCopy: "복사", reportSave: ".txt로 저장", reportClose: "닫기", imageUnreadable: "창에서 이 이미지를 읽을 수 없습니다.", hintConvert: "XCI ↔ NSP, XCZ ↔ NSZ", convertToNsp: "XCI와 XCZ를 NSP와 NSZ로", convertToNspHint: "게임 카드의 파일을 그대로 NSP에 넣습니다.", convertToCard: "NSP와 NSZ를 XCI와 XCZ로", convertToCardHint: "파일을 NXPress가 쓴 헤더(Nintendo 서명 없음)의 게임 카드에 넣습니다. XCI를 읽는 설치 프로그램과 에뮬레이터용입니다.", hintVerify: "해시와 서명", hintInfo: "게임과 파일 정보",
+  hintPack: "파일 → SuperNSP/XCI", hintSplit: "SuperNSP/XCI → 타이틀", hintUnpack: "ExeFS, RomFS, …", hintPackNup: "폴더 → NUP/.nx", hintSplitNup: "NUP → 폴더", splitTake: "꺼낼 것:", splitIcon: "아이콘", editName: "이름 변경…", saveName: "저장", nameChanged: "NUP의 이름을 바꿨습니다.", pickRow: "이 파일을 작업에 포함", pickAll: "모두 선택 또는 해제", pickNone: "목록에서 파일을 하나 이상 선택하세요.", coverReplace: "아이콘 바꾸기", coverOwn: "게임 데이터에 있는 아이콘 · 다른 것을 고르지 않으면 NUP가 그대로 씁니다", exportReport: "전체 보고서 (.txt)", reportOf: name => "“" + name + "”의 전체 보고서", reportReading: "파일을 읽는 중…", reportOpen: "전체 보고서", fullReportCopied: "전체 보고서를 복사했습니다.", reportCopy: "복사", reportSave: ".txt로 저장", reportClose: "닫기", imageUnreadable: "창에서 이 이미지를 읽을 수 없습니다.", hintConvert: "XCI ↔ NSP, XCZ ↔ NSZ", convertToNsp: "XCI와 XCZ를 NSP와 NSZ로", convertToNspHint: "게임 카드의 파일을 그대로 NSP에 넣습니다.", convertToCard: "NSP와 NSZ를 XCI와 XCZ로", convertToCardHint: "파일을 NXPress가 쓴 헤더(Nintendo 서명 없음)의 게임 카드에 넣습니다. XCI를 읽는 설치 프로그램과 에뮬레이터용입니다.", hintVerify: "해시와 서명", hintInfo: "게임과 파일 정보",
   cardOrigin: "패키지", originKinds: {"published": "배포된 그대로", "card": "게임 카드 덤프", "from-card": "게임 카드에서 변환", "to-card": "다운로드에서 변환", "homebrew": "홈브루", "modified": "도구로 변경됨", "incomplete": "불완전"},
   originHelps: {"published": "파일이 eShop이 주는 그대로입니다: Nintendo가 서명한 다운로드이며, 각 rights ID의 티켓이 있습니다.", "card": "게임 카드의 파일이 든 XCI로, 카드를 덤프한 그대로입니다.", "from-card": "게임 카드용으로 만든 파일의 NSP입니다: XCI에서 변환되었습니다.", "to-card": "다운로드용으로 만든 파일의 XCI입니다: NSP에서 변환되었습니다.", "homebrew": "어떤 파일에도 Nintendo의 서명이나 rights ID가 없습니다: Nintendo가 아닌 제작자가 만든 것입니다.", "modified": "도구가 일부 파일을 다시 쓰거나 티켓을 뺐습니다: 설치하려면 sigpatches가 필요합니다.", "incomplete": "메타데이터에 있는 파일이나 rights ID의 티켓이 없습니다: 설치나 실행이 안 될 수 있습니다."},
   originMissing: list => "없음: " + list, missingNca: (kind, id) => `${id}의 ${kind} NCA`, missingTicket: id => `${id}의 티켓`,
@@ -58,7 +58,7 @@ texts.ko = {
   packOneName: "새 파일의 이름",
   packGames: "게임마다 SuperNSP 또는 SuperXCI", packGamesHint: "게임마다 업데이트와 DLC를 함께 파일 하나로 만들고 템플릿으로 이름을 붙여요. 컬렉션 전체를 넣어도 돼요. 파일이 하나뿐인 게임은 그대로 둬요.",
   packOne: "모두 파일 하나로", packOneHint: "넣은 파일을 모두 SuperNSP 하나로 만들어요(XCI가 있으면 그 카트리지에 업데이트와 DLC를 넣어요).", packEmu: "게임마다 NUP 또는 .nx 하나", packEmuHint: "에뮬레이터와 nx2-flow용: 각 게임을 최신 업데이트와 DLC와 함께 바로 플레이할 수 있게. prod.keys가 필요합니다.", newTag: "새 기능", packTemplate: "각 SuperNSP·SuperXCI의 이름", nextToFiles: "파일 옆",
-  start: m => ({ compress: "압축", decompress: "압축 해제", recompress: "다시 압축", trim: "다듬기", verify: "검증", convert: "변환", split: "분리", pack: "합치기", info: "세부 정보 보기", fat32: "나누기 또는 합치기", rename: "템플릿으로 이름 바꾸기" })[m],
+  start: m => ({ compress: "압축", decompress: "압축 해제", recompress: "다시 압축", trim: "다듬기", verify: "검증", convert: "변환", split: "분리", unpack: "내용 추출", pack: "합치기", info: "세부 정보 보기", fat32: "나누기 또는 합치기", rename: "템플릿으로 이름 바꾸기" })[m],
   estimateButton: "예상",
   datTitle: "DAT와 비교", noDat: "없음: 내용의 해시만",
   datHint: "No-Intro 등의 DAT에는 알려진 덤프의 크기와 해시가 들어 있습니다. 각 파일이 그중 하나인지 알려 줍니다.",
