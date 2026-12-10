@@ -101,10 +101,8 @@ func TestSyntheticGameMetadata(t *testing.T) {
 
 // The NACP of a title whose control NCA is under a title key (a rights ID and a ticket, as the
 // updates and the games of the eShop are) is read with the title key of the ticket of its package.
-// Without the ticket the title is still read, without its NACP. The library reads it from
-// test/synthetic-games of switch-library-manager-web on; skipped until NXPress is built with it.
+// Without the ticket the title is still read, without its NACP.
 func TestSyntheticUpdateNacp(t *testing.T) {
-	t.Skip("the library NXPress is built with does not read the NACP of a control NCA with a rights ID yet")
 	g := build(t)
 	id := fmt.Sprintf("%016x", g.Update.TitleID)
 	metadata, err := switchfs.ReadNspMetadata(g.Update.Path)

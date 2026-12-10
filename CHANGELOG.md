@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- The names and the version of updates and of eShop games are read from the file itself, with the ticket of its package
+- Stopping the making of a NUP waits for all its work to end
+
 ## 1.7.37
 
 ### New
