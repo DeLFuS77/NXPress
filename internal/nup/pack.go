@@ -1318,12 +1318,11 @@ take:
 			}
 		}
 	}
-	// what is left of the results is let go, so the workers end
-	go func() {
-		for range results {
-		}
-	}()
 	finishCopies()
+	// what is left of the results is let go, and the workers are waited for (results closes when
+	// the last one ends): after a stop none of them goes on compressing once the pack is over
+	for range results {
+	}
 	if err, _ := failure.Load().(error); err != nil {
 		return nil, err
 	}
