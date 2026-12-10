@@ -168,7 +168,8 @@ func sameFiles(t *testing.T, what string, got map[string][]byte, title *testgame
 
 // The game and its update made into one NSP (the program merged, its RomFS packed with LZ4): it
 // checks whole, every NCA by its content ID, and it holds the ExeFS and the RomFS of the update
-// over the game. Written in one pass or in two, it is the same NSP.
+// over the game, optimized again on its own too (its RomFS read through its LZ4 layer). Written
+// in one pass or in two, it is the same NSP.
 func TestOptimizeSyntheticGame(t *testing.T) {
 	g := syntheticGame(t)
 	folder := t.TempDir()
@@ -205,6 +206,12 @@ func TestOptimizeSyntheticGame(t *testing.T) {
 		}
 		files := romfsOf(t, target)
 		sameFiles(t, "the optimized game", files, g.Update)
+		// optimized again, alone: its RomFS read through the LZ4 layer it has now
+		again := filepath.Join(folder, fmt.Sprintf("again-%d.nsp", i))
+		if res, err := Run(context.Background(), []string{target}, again, Options{}); err != nil || !res.Alone || res.Version != testgame.UpdateVersion {
+			t.Fatalf("optimized again: %v %+v", err, res)
+		}
+		sameFiles(t, "the game optimized again", romfsOf(t, again), g.Update)
 		data, err := os.ReadFile(target)
 		if err != nil {
 			t.Fatal(err)
