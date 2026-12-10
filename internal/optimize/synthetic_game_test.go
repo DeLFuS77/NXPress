@@ -287,7 +287,8 @@ func TestNupOfSyntheticGame(t *testing.T) {
 	if len(result.Packages) != 2 || result.Shared == 0 {
 		t.Fatalf("%+v", result)
 	}
-	if _, check, err := nup.Verify(context.Background(), out, 2, 2, nil); err != nil || len(check.Damaged) > 0 || check.Modules != 2 {
+	container, check, err := nup.Verify(context.Background(), out, 2, 2, nil)
+	if err != nil || len(check.Damaged) > 0 || check.Modules != 2 {
 		t.Fatalf("verify: %v %+v", err, check)
 	}
 	dest := filepath.Join(folder, "unpacked")
@@ -316,12 +317,18 @@ func TestNupOfSyntheticGame(t *testing.T) {
 		}
 		sameFiles(t, p.folder, files, p.title)
 	}
-	// one byte changed in the middle of the NUP
-	info, err := os.Stat(out)
-	if err != nil {
-		t.Fatal(err)
+	// one byte changed in the middle of the data of a file of the NUP
+	flipped := false
+	for _, f := range container.Files {
+		if f.Name == "stage2.bin" && f.ExtentSize > 0 {
+			testgame.Flip(t, out, int64(f.ExtentOffset+f.ExtentSize/2))
+			flipped = true
+			break
+		}
 	}
-	testgame.Flip(t, out, info.Size()/2)
+	if !flipped {
+		t.Fatal("no stage2.bin in the NUP")
+	}
 	if _, check, err := nup.Verify(context.Background(), out, 2, 2, nil); err == nil && len(check.Damaged) == 0 {
 		t.Fatal("a changed byte of the NUP not found")
 	}

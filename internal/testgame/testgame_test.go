@@ -4,12 +4,15 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/DeLFuS77/NXPress/internal/jobs"
 	"github.com/DeLFuS77/NXPress/internal/testgame"
+	"github.com/DeLFuS77/NXPress/internal/testkit"
 
 	"github.com/dtrunk90/switch-library-manager-web/settings"
 	"github.com/dtrunk90/switch-library-manager-web/switchfs"
@@ -54,6 +57,63 @@ func TestSyntheticGameVerifies(t *testing.T) {
 		if err != nil || len(check.Modified) > 0 || check.Partial {
 			t.Fatalf("%s: %v %+v", filepath.Base(title.Path), err, check)
 		}
+	}
+}
+
+// The game and its update read as the library reads them: the CNMT of each (title ID, version,
+// kind, its contents) from its meta NCA, and the NACP of the game from its control NCA, decrypted
+// with the keys of the test. The NACP of the update, under a title key, is not read (see
+// TestSyntheticUpdateNacp).
+func TestSyntheticGameMetadata(t *testing.T) {
+	g := build(t)
+	for _, c := range []struct {
+		title   *testgame.Title
+		kind    string
+		display string
+	}{{g.Base, "BASE", "1.0.0"}, {g.Update, "UPD", "1.1.0"}} {
+		metadata, err := switchfs.ReadNspMetadata(c.title.Path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(metadata) != 1 {
+			t.Fatalf("%s: %d titles", filepath.Base(c.title.Path), len(metadata))
+		}
+		for id, m := range metadata {
+			if !strings.EqualFold(id, fmt.Sprintf("%016x", c.title.TitleID)) || m.Version != int(c.title.Version) || m.Type != c.kind || len(m.Contents) != 2 {
+				t.Fatalf("%s: %s %+v", filepath.Base(c.title.Path), id, m)
+			}
+			if c.title == g.Update {
+				continue
+			}
+			if m.Ncap == nil || m.Ncap.DisplayVersion != c.display {
+				t.Fatalf("%s: the NACP %+v", filepath.Base(c.title.Path), m.Ncap)
+			}
+			named := false
+			for _, name := range m.Ncap.TitleName {
+				named = named || name.Title == c.title.Name
+			}
+			if !named {
+				t.Fatalf("%s: the names %+v", filepath.Base(c.title.Path), m.Ncap.TitleName)
+			}
+		}
+	}
+}
+
+// The NACP of a title whose control NCA is under a title key (a rights ID and a ticket, as the
+// updates and the games of the eShop are) is not read by ReadNspMetadata: openMetaNcaDataSection
+// refuses any NCA with a rights ID ("non standard encryption is not supported"), though the ticket
+// of the package holds the title key. Its name then comes only from the title database. Skipped
+// until the library reads it.
+func TestSyntheticUpdateNacp(t *testing.T) {
+	t.Skip("ReadNspMetadata does not read the NACP of a control NCA with a rights ID (switchfs/nca.go openMetaNcaDataSection)")
+	g := build(t)
+	metadata, err := switchfs.ReadNspMetadata(g.Update.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := metadata[fmt.Sprintf("%016x", g.Update.TitleID)]
+	if m == nil || m.Ncap == nil || m.Ncap.DisplayVersion != "1.1.0" {
+		t.Fatalf("the NACP of the update: %+v", m)
 	}
 }
 
@@ -174,3 +234,52 @@ func TestSyntheticNszBothWays(t *testing.T) {
 }
 
 func sha(data []byte) [32]byte { return sha256.Sum256(data) }
+
+// The game and its update combined into one NSP by game (a SuperNSP, as Combine makes it): it
+// checks as good and holds every file of both, byte for byte. TestPackPlanOfRealGames does it with
+// real games, when given.
+func TestSyntheticGameCombined(t *testing.T) {
+	testkit.Isolate(t)
+	g := build(t)
+	folder := filepath.Dir(g.Base.Path)
+	out := &testkit.Results{}
+	if failed := jobs.PackGames(context.Background(), jobs.Options{PackGames: true, Files: []string{folder}}, out); failed != 0 {
+		t.Fatalf("%d failed: %+v", failed, out.Results)
+	}
+	// next to the folder of the game, named by its NACP
+	packs := []string{}
+	for _, name := range testkit.List(filepath.Dir(folder)) {
+		path := filepath.Join(filepath.Dir(folder), name)
+		if titles, err := jobs.ReadTitles(path); err == nil && len(titles) == 2 {
+			packs = append(packs, path)
+		}
+	}
+	if len(packs) != 1 || filepath.Base(packs[0]) != "Synthetic Game [0100000000AB0000][v65536] (1G+1U).nsp" {
+		t.Fatalf("the packs %v: %+v", packs, out.Results)
+	}
+	if check, err := switchfs.VerifyFile(context.Background(), packs[0], nil); err != nil || len(check.Modified) > 0 {
+		t.Fatalf("%v %+v", err, check)
+	}
+	pfs, err := switchfs.ReadPfs0File(packs[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	whole, err := os.ReadFile(packs[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]byte{}
+	for _, title := range []*testgame.Title{g.Base, g.Update} {
+		for name, data := range title.Files {
+			want[name] = data
+		}
+	}
+	if len(pfs.Files) != len(want) {
+		t.Fatalf("%d files in it, not %d", len(pfs.Files), len(want))
+	}
+	for _, f := range pfs.Files {
+		if !bytes.Equal(whole[f.StartOffset:f.StartOffset+f.Size], want[f.Name]) {
+			t.Fatalf("%s is not the one of the game", f.Name)
+		}
+	}
+}
