@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.7.38
+
+### New
+
+- Details say when a game brings a personal ticket, made for the console it was dumped from: the game may not start on another one
 
 ### Fixes
 
