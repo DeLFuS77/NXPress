@@ -63,6 +63,7 @@ const noteRules = [
   [/works with: NXPress and NXDock only, experimental archive format NCZSECT3: decompress it with NXPress to install it with another installer/g, "worksArchive"],
   [/its CNMT lists (\d+) content not in the file, so installers such as Sphaira do not find it; Rebuild \(--rebuild\) makes it right/g, "missingContents"],
   [/not signed by Nintendo: (\d+) NCA rewritten by a tool, so it needs sigpatches, and some installers may not take it; Rebuild \(--rebuild\) makes it a clean package/g, "unsignedNote"],
+  [/personal ticket: made for the console the game was dumped from, so the game may not start on another one/g, "personalNote"],
   // Details: the kind of package and the permissions of its program (main.npdm)
   [/package: /g, "notePackage"],
   [/as published: downloaded files signed by Nintendo, with their tickets/g, "notePublished"],

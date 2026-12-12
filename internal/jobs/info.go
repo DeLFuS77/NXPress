@@ -212,6 +212,9 @@ func describe(path string) []string {
 	if unsigned := UnsignedNcas(path); unsigned > 0 {
 		lines = append(lines, UnsignedNote(unsigned))
 	}
+	if PersonalTicket(path) {
+		lines = append(lines, PersonalNote)
+	}
 	if facts.Padding > 0 {
 		lines = append(lines, fmt.Sprintf("padding: %s that trimming takes away", size(facts.Padding)))
 	}
@@ -219,6 +222,21 @@ func describe(path string) []string {
 		lines = append(lines, fmt.Sprintf("delta fragments: %s that trimming takes away", size(facts.DeltaFragments)))
 	}
 	return lines
+}
+
+// PersonalNote is what a file with a personalized ticket needs to know.
+const PersonalNote = "personal ticket: made for the console the game was dumped from, so the game may not start on another one"
+
+// PersonalTicket tells whether an NSP or NSZ brings a personalized ticket, one made for the
+// console it was dumped from, with no common ticket for the same content.
+func PersonalTicket(path string) bool {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".nsp", ".nsz":
+	default:
+		return false
+	}
+	ids, err := switchfs.PersonalTickets(path)
+	return err == nil && len(ids) > 0
 }
 
 // UnsignedNcas tells how many NCA files of a file are not signed by Nintendo (rewritten by a
