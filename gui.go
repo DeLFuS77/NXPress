@@ -516,6 +516,8 @@ type FileCard struct {
 	// its NCA files not signed by Nintendo (rewritten by a tool), told with what that needs
 	Unsigned     int    `json:"unsigned,omitempty"`
 	UnsignedNote string `json:"unsignedNote,omitempty"`
+	// a personalized ticket: the game may start only on the console it was dumped from
+	PersonalNote string `json:"personalNote,omitempty"`
 	// the kind of package it is by what it holds, and the permissions of its program (main.npdm)
 	Origin      *jobs.Origin `json:"origin,omitempty"`
 	Permissions *jobs.Npdm   `json:"permissions,omitempty"`
@@ -555,6 +557,9 @@ func (a *App) Card(path string) (FileCard, error) {
 	card := FileCard{Kind: facts.Kind, Size: facts.Size, Decompressed: facts.DecompressedSize, Solid: facts.Solid, Blocks: facts.Blocks, Trimmable: facts.Padding + facts.DeltaFragments, Format: jobs.FormatOf(facts)}
 	if card.Unsigned = jobs.UnsignedNcas(path); card.Unsigned > 0 {
 		card.UnsignedNote = jobs.UnsignedNote(card.Unsigned)
+	}
+	if jobs.PersonalTicket(path) {
+		card.PersonalNote = jobs.PersonalNote
 	}
 	if origin, ok := jobs.ReadOrigin(path); ok {
 		card.Origin = &origin

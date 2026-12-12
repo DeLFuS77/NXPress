@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### New
+
+- Details say when a game brings a personal ticket, made for the console it was dumped from: the game may not start on another one
+
 ### Fixes
 
 - The names and the version of updates and of eShop games are read from the file itself, with the ticket of its package
