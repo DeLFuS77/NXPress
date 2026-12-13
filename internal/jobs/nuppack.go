@@ -478,7 +478,7 @@ func unpackNup(ctx context.Context, path string, o Options, threads int, out Out
 	if _, err := os.Lstat(name); err == nil {
 		return "", "", fmt.Errorf("%s appeared while the NUP was unpacked: the files unpacked are in %s", filepath.Base(name), written)
 	}
-	if err := os.Rename(written, name); err != nil {
+	if err := system.RenameDone(written, name); err != nil {
 		// the hidden folder is the one this work made and filled
 		os.RemoveAll(written)
 		return "", "", err
