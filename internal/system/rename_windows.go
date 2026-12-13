@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"golang.org/x/sys/windows"
 )
@@ -26,6 +27,23 @@ func RenameNew(from string, to string) error {
 		return &os.LinkError{Op: "rename", Old: from, New: to, Err: err}
 	}
 	return nil
+}
+
+// RenameDone is os.Rename for a folder just written: Windows refuses to rename it for a moment
+// while something still reads the files in it (an antivirus looking at them), and it is tried
+// again then, for two seconds at most.
+func RenameDone(from string, to string) error {
+	err := os.Rename(from, to)
+	for wait := 10 * time.Millisecond; err != nil && wait <= 640*time.Millisecond && refused(err); wait *= 2 {
+		time.Sleep(wait)
+		err = os.Rename(from, to)
+	}
+	return err
+}
+
+// refused tells a rename Windows refused for now: access denied, or a file in use.
+func refused(err error) bool {
+	return errors.Is(err, windows.ERROR_ACCESS_DENIED) || errors.Is(err, windows.ERROR_SHARING_VIOLATION)
 }
 
 // LongPath lets Windows take a path longer than its 260 characters, as the os package does: an

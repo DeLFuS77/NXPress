@@ -9,6 +9,11 @@ import (
 	"syscall"
 )
 
+// RenameDone is os.Rename for a folder just written; only Windows refuses it for a moment.
+func RenameDone(from string, to string) error {
+	return os.Rename(from, to)
+}
+
 // RenameNew gives a file or folder a new name only when nothing has that name yet: it never
 // replaces a file, as os.Rename does. A hard link fails when the name is taken, and the old
 // name goes once the new one is there; on a file system without hard links (FAT, exFAT, some
