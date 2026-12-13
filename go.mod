@@ -4,7 +4,7 @@ go 1.27.0
 
 toolchain go1.27.5
 
-replace github.com/dtrunk90/switch-library-manager-web => github.com/DeLFuS77/switch-library-manager-web v0.0.0-20261212175212-d97f2306c9e5
+replace github.com/dtrunk90/switch-library-manager-web => github.com/DeLFuS77/switch-library-manager-web v0.0.0-20261213095532-53aa13646f85
 
 require (
 	github.com/DataDog/zstd v1.5.7
