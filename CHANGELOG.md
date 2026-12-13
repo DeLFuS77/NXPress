@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.7.39
 
 ### New
 
