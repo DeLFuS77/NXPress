@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/DeLFuS77/NXPress/internal/nup"
 	"github.com/DeLFuS77/NXPress/internal/titledb"
+	"github.com/dtrunk90/switch-library-manager-web/switchfs/nup"
 
 	"github.com/dtrunk90/switch-library-manager-web/switchfs"
 )

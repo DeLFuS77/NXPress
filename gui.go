@@ -17,12 +17,12 @@ import (
 
 	"github.com/DeLFuS77/NXPress/internal/edensaves"
 	"github.com/DeLFuS77/NXPress/internal/jobs"
-	"github.com/DeLFuS77/NXPress/internal/nup"
 	"github.com/DeLFuS77/NXPress/internal/portable"
 	"github.com/DeLFuS77/NXPress/internal/selfupdate"
 	"github.com/DeLFuS77/NXPress/internal/system"
 	"github.com/DeLFuS77/NXPress/internal/titledb"
 	"github.com/DeLFuS77/NXPress/internal/windowplace"
+	"github.com/dtrunk90/switch-library-manager-web/switchfs/nup"
 
 	"github.com/dtrunk90/switch-library-manager-web/switchfs"
 	"github.com/wailsapp/wails/v2"

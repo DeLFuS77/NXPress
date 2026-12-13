@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DeLFuS77/NXPress/internal/nup"
 	"github.com/DeLFuS77/NXPress/internal/testkit"
 	"github.com/DeLFuS77/NXPress/internal/testnup"
+	"github.com/dtrunk90/switch-library-manager-web/switchfs/nup"
 )
 
 // nx2-flow opens a NUP of up to 64 titles and refuses one with more as a whole: NXPress says so of

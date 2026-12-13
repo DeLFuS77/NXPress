@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DeLFuS77/NXPress/internal/optimize"
 	"github.com/DeLFuS77/NXPress/internal/testkit"
+	"github.com/dtrunk90/switch-library-manager-web/switchfs/optimize"
 
 	"github.com/dtrunk90/switch-library-manager-web/switchfs"
 )
