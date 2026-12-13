@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.40
+
+### Fixes
+
+- On Windows, turning a .nx into a NUP could give the NUP the name of a hidden folder, and unpacking a NUP or a .nx into a folder could fail with "Access is denied", while an antivirus was still reading the files just written
+
 ## 1.7.39
 
 ### New

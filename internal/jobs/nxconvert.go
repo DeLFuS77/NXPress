@@ -9,6 +9,7 @@ import (
 
 	"github.com/DeLFuS77/NXPress/internal/nup"
 	"github.com/DeLFuS77/NXPress/internal/nxpack"
+	"github.com/DeLFuS77/NXPress/internal/system"
 
 	"github.com/dtrunk90/switch-library-manager-web/switchfs"
 )
@@ -58,7 +59,7 @@ func unpackNx(ctx context.Context, path string, o Options, out Output) (string, 
 	if _, err := os.Lstat(name); err == nil {
 		return "", "", fmt.Errorf("%s appeared while the .nx was unpacked: the files unpacked are in %s", filepath.Base(name), written)
 	}
-	if err := os.Rename(written, name); err != nil {
+	if err := system.RenameDone(written, name); err != nil {
 		os.RemoveAll(written)
 		return "", "", err
 	}
@@ -142,18 +143,20 @@ func nupFromNx(ctx context.Context, path string, o Options, threads int, out Out
 	if _, err := os.Lstat(dir); err == nil {
 		return "", "", fmt.Errorf("%s, left by a work that stopped, is in the way: remove it first", dir)
 	}
-	if err := nxpack.ToDump(ctx, path, dir, out.Progress(path, "Unpacking")); err != nil {
+	if err := os.Mkdir(dir, 0o755); err != nil {
 		return "", "", err
 	}
 	defer os.RemoveAll(dir)
-	// the folder is named as the .nx, so the NUP is named and placed by it
-	named := filepath.Join(filepath.Dir(dir), strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))
-	if _, err := os.Lstat(named); err == nil {
-		named = dir
-	} else if err := os.Rename(dir, named); err != nil {
-		named = dir
-	} else {
-		defer os.RemoveAll(named)
+	// the folder of the game, inside the hidden one, is named as the .nx: the NUP is named by it.
+	// Unpacked under its own name, it is never renamed, which Windows refuses at times while the
+	// files just written are still read (by an antivirus): the NUP took the hidden name then
+	named := filepath.Join(dir, strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))
+	if err := nxpack.ToDump(ctx, path, named, out.Progress(path, "Unpacking")); err != nil {
+		return "", "", err
+	}
+	// the NUP goes next to the .nx, not into the hidden folder
+	if o.Output == "" {
+		o.Output = filepath.Dir(path)
 	}
 	name, note, err := packNup(ctx, named, o, threads, out)
 	if err != nil {
