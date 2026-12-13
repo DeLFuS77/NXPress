@@ -50,6 +50,8 @@ type GameTitle struct {
 	NeedsGame int      `json:"needsGame,omitempty"`
 	// the icon of the game, as a data URL, when asked for
 	Icon string `json:"icon,omitempty"`
+	// it has NCA files not signed by Nintendo, for {modified}: told only when a rename asks
+	Modified bool `json:"modified,omitempty"`
 	// of a dump folder: the icon its control data has, as a data URL (Combine shows it)
 	ControlIcon string `json:"controlIcon,omitempty"`
 	// the experimental formats of NXPress its NCZ files are in (NCZSECT2, NCZSECT3), which only
@@ -260,6 +262,15 @@ func describeTitles(all []*switchfs.ContentMetaAttributes) GameTitle {
 // file does not get them twice: [0100...][v0][US], (v65536), (v1.0.5), (1G+1U+2D), 2.7GB, 600MB
 var trailingTags = regexp.MustCompile(`(\s*(\[[^\]]*\]|\(v[0-9.]*\)|\([0-9]+[GUD](\+[0-9]+[GUD])*\)|[0-9]+(\.[0-9])?[GM]B))+$`)
 
+// ModifiedText is what {modified} writes for a file with NCA files not signed by Nintendo: in
+// English, as Switch Library Manager Web writes it.
+const ModifiedText = "Modified"
+
+// AsksModified tells whether a template has {modified}: only then the signatures are read.
+func AsksModified(template string) bool {
+	return strings.Contains(strings.ToLower(template), "{modified}")
+}
+
 // DefaultTemplate is the name a file gets when no template is given.
 const DefaultTemplate = "{name} [{id}][v{version}]"
 
@@ -275,7 +286,8 @@ var emptyPairs = regexp.MustCompile(`\(\s*\)|\[\s*\]|<\s*>|\{\s*\}`)
 // is in, NCZSECT2 or NCZSECT3, empty for any other file), {language} {LANGUAGE} (the languages
 // of the game as No-Intro writes them, En,Ja,Fr) and {region} {REGION} (the region they tell, as
 // No-Intro names it: World, Japan, Korea, China or Asia), both empty for a file without the
-// control data of its game, as a DLC. {DLC_NAME}, which Switch Library Manager takes from its
+// control data of its game, as a DLC, and {modified} {MODIFIED} (Modified for a file with NCA
+// files not signed by Nintendo, as Switch Library Manager Web writes it, empty else; #178). {DLC_NAME}, which Switch Library Manager takes from its
 // database of titles, is left empty, as brackets left with nothing, and a field it does not know
 // is left out (#119). Its extension is kept, and it fits the 255 bytes
 // of a file name.
@@ -294,7 +306,10 @@ func NewName(path string, title GameTitle, template string) string {
 			"{name}", name, "{id}", title.TitleID, "{version}", fmt.Sprint(max(title.Latest, title.Version)), "{version_txt}", title.VersionTxt,
 			"{type}", title.Type, "{titles}", fmt.Sprint(title.Titles), "{contents}", switchfs.PackageContents(title.Bases, title.Updates, title.Dlcs),
 			"{size_gb}", sizeGB, "{size_mb}", sizeMB, "{experimental}", title.Format,
-			"{language}", languageCodes(title.Languages), "{region}", regionOf(title.Languages), "{dlc_number}", "",
+			"{language}", languageCodes(title.Languages), "{region}", regionOf(title.Languages), "{modified}", "", "{dlc_number}", "",
+		}
+		if title.Modified {
+			fields[len(fields)-3] = ModifiedText
 		}
 		if title.Type == "DLC" && title.Titles == 1 {
 			fields[len(fields)-1] = dlcNumber(title.TitleID)
@@ -475,6 +490,9 @@ func rename(ctx context.Context, path string, o Options, out Output) (string, st
 	}
 	if o.KeepNamed && KeepsName(path, title.TitleID) {
 		return "", "its name has its title ID, it is kept", nil
+	}
+	if AsksModified(o.Template) {
+		title.Modified = UnsignedNcas(path) > 0
 	}
 	name := filepath.Join(filepath.Dir(path), NewName(path, title, o.Template))
 	if name == path {

@@ -3266,6 +3266,7 @@ const templateFields = [
   ["{dlc_number}", "{DLC_NUMBER}", "fieldDlcNumber", "1"],
   ["{language}", "{LANGUAGE}", "fieldLanguage", "En,Ja,Fr,De"],
   ["{region}", "{REGION}", "fieldRegion", "World · Japan"],
+  ["{modified}", "{MODIFIED}", "fieldModified", "Modified"],
   ["{experimental}", "", "fieldExperimental", "NCZSECT2"],
 ];
 function fillFields() {

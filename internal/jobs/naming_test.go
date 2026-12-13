@@ -152,3 +152,19 @@ func TestNewNameLanguageAndRegion(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+// {modified} writes Modified for a file with NCA files not signed by Nintendo, as Switch Library
+// Manager Web does, and nothing for the others: its brackets go too (#178).
+func TestNewNameModified(t *testing.T) {
+	game := GameTitle{Name: "Game", TitleID: "0100000000010000", Type: "BASE"}
+	if got := NewName("C:/games/x.nsp", game, "{name} [{id}] [{modified}]"); got != "Game [0100000000010000].nsp" {
+		t.Errorf("signed: %q", got)
+	}
+	game.Modified = true
+	if got := NewName("C:/games/x.nsp", game, "{name} [{id}] [{MODIFIED}]"); got != "Game [0100000000010000] [Modified].nsp" {
+		t.Errorf("modified: %q", got)
+	}
+	if !AsksModified("{name} [{MODIFIED}]") || AsksModified("{name} [{id}]") {
+		t.Error("only a template with {modified} reads the signatures")
+	}
+}
