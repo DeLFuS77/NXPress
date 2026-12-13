@@ -832,8 +832,10 @@ Usage: nxpress [options] file or folder...
                       DLC (1, 2...), for names like "{name} [DLC {dlc_number}] [{id}]";
                       {experimental} is the experimental format of NXPress a file is in
                       (NCZSECT2, NCZSECT3), empty for any other file; {language} the
-                      languages of the game as No-Intro writes them (En,Ja,Fr) and
-                      {region} the region they tell (World, Japan, Korea, China, Asia)
+                      languages of the game as No-Intro writes them (En,Ja,Fr),
+                      {region} the region they tell (World, Japan, Korea, China, Asia) and
+                      {modified} Modified for a file with NCA files not signed by
+                      Nintendo, empty else, for names like "{name} [{id}] [{modified}]"
   --keep-named        with --rename, leave the files whose name has their title ID in
                       brackets, as you named them
   --split             split multi-title files (SuperNSP) into one file per title
