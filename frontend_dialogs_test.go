@@ -57,7 +57,7 @@ func TestDialogsHangFromTheBody(t *testing.T) {
 // Add files asks for the files of what the section does now: NSP and NSZ when Convert makes game
 // cards, the files of Optimize for install when it is on, as a folder or files dropped do (#166).
 func TestAddFilesAsksForTheFilesOfTheWork(t *testing.T) {
-	script, err := os.ReadFile("frontend/app.js")
+	script, err := pageScript()
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -231,7 +231,7 @@ for (const code of ["es", "fr", "de", "it", "pt", "nl", "ru"]) {
 }
 
 // the texts the page asks for by name are there
-const page = fs.readFileSync(path.join(dir, "app.js"), "utf8") + fs.readFileSync(path.join(dir, "index.html"), "utf8");
+const page = fs.readdirSync(path.join(dir, "js")).filter(name => name.endsWith(".js")).sort().map(name => fs.readFileSync(require("path").join(path.join(dir, "js"), name), "utf8")).join("\n") + fs.readFileSync(path.join(dir, "index.html"), "utf8");
 for (const found of page.matchAll(/\bt\("([A-Za-z0-9]+)"\)|data-t(?:-title|-label|-placeholder)?="([A-Za-z0-9]+)"/g)) {
   const key = found[1] || found[2];
   if (!(key in en)) say("the page asks for " + key + ", which has no text");
@@ -248,7 +248,7 @@ func TestFrontendTexts(t *testing.T) {
 	if err != nil {
 		t.Skip("node is not installed")
 	}
-	scripts, _ := filepath.Glob(filepath.Join("frontend", "*.js"))
+	scripts, _ := filepath.Glob(filepath.Join("frontend", "js", "*.js"))
 	texts, _ := filepath.Glob(filepath.Join("frontend", "i18n", "*.js"))
 	for _, script := range append(scripts, texts...) {
 		if out, err := exec.Command(node, "--check", script).CombinedOutput(); err != nil {
@@ -271,7 +271,7 @@ func TestFrontendTexts(t *testing.T) {
 const dropChecks = `
 "use strict";
 const fs = require("fs"), vm = require("vm");
-const source = fs.readFileSync(process.argv[1], "utf8").replace(/\r\n/g, "\n");
+const source = fs.readdirSync(process.argv[1]).filter(name => name.endsWith(".js")).sort().map(name => fs.readFileSync(require("path").join(process.argv[1], name), "utf8")).join("\n").replace(/\r\n/g, "\n");
 const start = source.indexOf("function watchDrops(");
 const code = source.slice(start, source.indexOf("\n}\n", start) + 3);
 const context = {};
@@ -353,7 +353,7 @@ func TestDropLayerEnds(t *testing.T) {
 	if err != nil {
 		t.Skip("node is not installed")
 	}
-	out, err := exec.Command(node, "-e", dropChecks, "frontend/app.js").CombinedOutput()
+	out, err := exec.Command(node, "-e", dropChecks, "frontend/js").CombinedOutput()
 	if err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
