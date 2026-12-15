@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DeLFuS77/NXPress/internal/nup"
 	"github.com/DeLFuS77/NXPress/internal/titledb"
+	"github.com/dtrunk90/switch-library-manager-web/switchfs/nup"
 )
 
 // A dump folder of a game of the Switch 2 without control data takes the name the list of the

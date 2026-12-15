@@ -13,7 +13,7 @@ const dlcChecks = `
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const dir = process.argv[1];
 const read = name => fs.readFileSync(path.join(dir, name), "utf8").replace(/\r\n/g, "\n");
-const source = read("app.js");
+const source = fs.readdirSync(path.join(dir, "js")).filter(name => name.endsWith(".js")).sort().map(name => read("js/" + name)).join("\n");
 const start = source.indexOf("function dlcWarnings(");
 const end = source.indexOf("\n// the versions published of each game, when the setting allows it", start);
 const context = { asked: [], checked: true };

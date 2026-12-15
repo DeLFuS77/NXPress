@@ -4,23 +4,22 @@ go 1.27.0
 
 toolchain go1.27.5
 
-replace github.com/dtrunk90/switch-library-manager-web => github.com/DeLFuS77/switch-library-manager-web v0.0.0-20261213095532-53aa13646f85
+replace github.com/dtrunk90/switch-library-manager-web => github.com/DeLFuS77/switch-library-manager-web v0.0.0-20261215060809-6dd5f14d7473
 
 require (
-	github.com/DataDog/zstd v1.5.7
 	github.com/dtrunk90/switch-library-manager-web v0.0.0-00010101000000-000000000000
 	github.com/go-ole/go-ole v1.3.0
 	github.com/klauspost/compress v1.20.3
 	github.com/wailsapp/go-webview2 v1.0.22
 	github.com/wailsapp/wails/v2 v2.17.0
 	golang.org/x/crypto v0.60.0
-	golang.org/x/image v0.45.0
 	golang.org/x/net v0.64.0
 	golang.org/x/sys v0.50.0
 )
 
 require (
 	git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3 // indirect
+	github.com/DataDog/zstd v1.5.7 // indirect
 	github.com/avast/retry-go/v5 v5.0.0 // indirect
 	github.com/bep/debounce v1.2.1 // indirect
 	github.com/disintegration/gift v1.2.0 // indirect
@@ -48,5 +47,6 @@ require (
 	go.uber.org/atomic v1.6.0 // indirect
 	go.uber.org/multierr v1.5.0 // indirect
 	go.uber.org/zap v1.16.0 // indirect
+	golang.org/x/image v0.45.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
 )

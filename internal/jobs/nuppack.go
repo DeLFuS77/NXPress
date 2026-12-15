@@ -12,10 +12,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/DeLFuS77/NXPress/internal/nup"
 	"github.com/DeLFuS77/NXPress/internal/system"
 	"github.com/DeLFuS77/NXPress/internal/titledb"
 	"github.com/DeLFuS77/NXPress/internal/trash"
+	"github.com/dtrunk90/switch-library-manager-web/switchfs/nup"
 
 	"github.com/dtrunk90/switch-library-manager-web/switchfs"
 )

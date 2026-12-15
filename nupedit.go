@@ -3,7 +3,7 @@ package main
 import (
 	"errors"
 
-	"github.com/DeLFuS77/NXPress/internal/nup"
+	"github.com/dtrunk90/switch-library-manager-web/switchfs/nup"
 )
 
 // EditNupTitle changes the title name of a NUP where it is (#144, brought from the edition of

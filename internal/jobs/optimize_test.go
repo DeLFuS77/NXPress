@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DeLFuS77/NXPress/internal/optimize"
 	"github.com/DeLFuS77/NXPress/internal/testkit"
+	"github.com/dtrunk90/switch-library-manager-web/switchfs/optimize"
 )
 
 // --optimize is an action of its own; -C with it makes its files NSZ, and what would lose the

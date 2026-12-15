@@ -52,11 +52,11 @@ func restartRefused(t *testing.T, a *App, calls *restartCalls, during string) {
 	}
 }
 
-// restartChecks runs in node over app.js: what the restart into a new version waits for.
+// restartChecks runs in node over the scripts of the page: what the restart into a new version waits for.
 const restartChecks = `
 "use strict";
 const fs = require("fs"), vm = require("vm");
-const source = fs.readFileSync(process.argv[1], "utf8").replace(/\r\n/g, "\n");
+const source = fs.readdirSync(process.argv[1]).filter(name => name.endsWith(".js")).sort().map(name => fs.readFileSync(require("path").join(process.argv[1], name), "utf8")).join("\n").replace(/\r\n/g, "\n");
 const start = source.indexOf("function restartWaits(");
 const context = {};
 vm.createContext(context);
@@ -84,7 +84,7 @@ func TestRestartWaitsInThePage(t *testing.T) {
 	if err != nil {
 		t.Skip("node is not installed")
 	}
-	out, err := exec.Command(node, "-e", restartChecks, "frontend/app.js").CombinedOutput()
+	out, err := exec.Command(node, "-e", restartChecks, "frontend/js").CombinedOutput()
 	if err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}

@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DeLFuS77/NXPress/internal/nup"
 	"github.com/DeLFuS77/NXPress/internal/testkit"
 	"github.com/DeLFuS77/NXPress/internal/testnup"
+	"github.com/dtrunk90/switch-library-manager-web/switchfs/nup"
 )
 
 // codeModule is a made-up code module, LZ4 and with its hashes, part of its text data LZ4

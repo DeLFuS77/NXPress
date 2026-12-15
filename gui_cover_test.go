@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/DeLFuS77/NXPress/internal/nup"
+	"github.com/dtrunk90/switch-library-manager-web/switchfs/nup"
 )
 
 // An image chosen in Combine is read and made the icon it will be, with its name and size; one
