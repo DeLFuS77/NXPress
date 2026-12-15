@@ -11,8 +11,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/DeLFuS77/NXPress/internal/nup"
 	"github.com/DeLFuS77/NXPress/internal/titledb"
+	"github.com/dtrunk90/switch-library-manager-web/switchfs/nup"
 )
 
 // A NUP made from a dump folder without control data carries no icon: it gets the one of its game

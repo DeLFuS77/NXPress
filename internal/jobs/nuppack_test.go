@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DeLFuS77/NXPress/internal/nup"
+	"github.com/dtrunk90/switch-library-manager-web/switchfs/nup"
 )
 
 // The name a NUP carries for a dump folder without control data comes from the name of the folder,

@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/DeLFuS77/NXPress/internal/nup"
-	"github.com/DeLFuS77/NXPress/internal/nxpack"
 	"github.com/DeLFuS77/NXPress/internal/system"
+	"github.com/dtrunk90/switch-library-manager-web/switchfs/nup"
+	"github.com/dtrunk90/switch-library-manager-web/switchfs/nxpack"
 
 	"github.com/dtrunk90/switch-library-manager-web/switchfs"
 )

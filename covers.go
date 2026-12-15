@@ -14,7 +14,7 @@ import (
 
 	"github.com/DeLFuS77/NXPress/internal/eshop"
 	"github.com/DeLFuS77/NXPress/internal/jobs"
-	"github.com/DeLFuS77/NXPress/internal/nup"
+	"github.com/dtrunk90/switch-library-manager-web/switchfs/nup"
 )
 
 // The images of a NUP whose game titledb has no icon of (#102): searched in the eShop by the name

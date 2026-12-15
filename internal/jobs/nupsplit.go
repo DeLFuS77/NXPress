@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/DeLFuS77/NXPress/internal/nup"
 	"github.com/DeLFuS77/NXPress/internal/system"
+	"github.com/dtrunk90/switch-library-manager-web/switchfs/nup"
 )
 
 // nupIconFile is the name of the icon of a NUP in the root of what is unpacked from it.
