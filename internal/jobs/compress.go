@@ -70,10 +70,10 @@ func compress(ctx context.Context, path string, o Options, threads int, out Outp
 	}
 	note := fmt.Sprintf("%s -> %s, %s smaller", size(result.InputSize), size(result.OutputSize), percent(result.InputSize-result.OutputSize, result.InputSize))
 	if result.Sparse > 0 {
-		note += fmt.Sprintf(", %d NCA in sparse storage in the experimental format NCZSECT2: decompress it with NXPress to install it", result.Sparse)
+		note += fmt.Sprintf(", %d NCA in sparse storage in the experimental format NCZSECT2: NXDock installs it, and for another installer decompress it with NXPress", result.Sparse)
 	}
 	if result.Rebuilt > 0 {
-		note += fmt.Sprintf(", %d LZ4 blocks of Nintendo kept decompressed in the experimental archive format NCZSECT3: decompress it with NXPress to install it", result.Rebuilt)
+		note += fmt.Sprintf(", %d LZ4 blocks of Nintendo kept decompressed in the experimental archive format NCZSECT3: NXDock installs it, and for another installer decompress it with NXPress", result.Rebuilt)
 	}
 	// a compressed storage that could not be read leaves its NCA a plain NCZ, with why
 	if len(result.Lz4Unread) > 0 {
@@ -278,10 +278,10 @@ func recompressThrough(ctx context.Context, path string, o Options, threads int,
 	}
 	note := fmt.Sprintf("%s, %s -> %s", mode, size(info.Size()), size(result.OutputSize))
 	if result.Sparse > 0 {
-		note += fmt.Sprintf(", %d NCA in sparse storage in the experimental format NCZSECT2: decompress it with NXPress to install it", result.Sparse)
+		note += fmt.Sprintf(", %d NCA in sparse storage in the experimental format NCZSECT2: NXDock installs it, and for another installer decompress it with NXPress", result.Sparse)
 	}
 	if result.Rebuilt > 0 {
-		note += fmt.Sprintf(", %d LZ4 blocks of Nintendo kept decompressed in the experimental archive format NCZSECT3: decompress it with NXPress to install it", result.Rebuilt)
+		note += fmt.Sprintf(", %d LZ4 blocks of Nintendo kept decompressed in the experimental archive format NCZSECT3: NXDock installs it, and for another installer decompress it with NXPress", result.Rebuilt)
 	}
 	if len(result.Lz4Unread) > 0 {
 		note += fmt.Sprintf(", %d NCA with their LZ4 blocks left as they are: their compressed storage could not be read (%s)", len(result.Lz4Unread), strings.Join(result.Lz4Unread, "; "))
