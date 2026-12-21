@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -158,7 +159,7 @@ func TestInstall(t *testing.T) {
 			steps = append(steps, step)
 		}
 	}
-	if !Installable(release, in.Keys, "windows", "amd64") {
+	if !Installable(release, in.Keys, "windows", "amd64", false) {
 		t.Fatal("not installable")
 	}
 	if err := in.Install(context.Background(), release); err != nil {
@@ -316,7 +317,7 @@ func TestCode(t *testing.T) {
 			t.Errorf("%v: %s", err, got)
 		}
 	}
-	if AssetName("darwin", "arm64", "1.7.4") != "" || AssetName("windows", "amd64", "1.7.4") != "nxpress.exe" {
+	if AssetName("darwin", "arm64", "1.7.4", false) != "" || AssetName("windows", "amd64", "1.7.4", false) != "nxpress.exe" {
 		t.Error("AssetName")
 	}
 	// on macOS NXPress tells of the new version and opens its page, where the disk image is: it
@@ -324,8 +325,44 @@ func TestCode(t *testing.T) {
 	release := Release{Tag: "1.7.4", Assets: map[string]string{SumsName: "s", SignatureName: "m",
 		"nxpress-1.7.4-macos-apple-silicon.dmg": "a", "nxpress-1.7.4-macos-intel.dmg": "i"}}
 	for _, arch := range []string{"arm64", "amd64"} {
-		if AssetName("darwin", arch, "1.7.4") != "" || Installable(release, []PublicKey{{}}, "darwin", arch) {
+		if AssetName("darwin", arch, "1.7.4", false) != "" || Installable(release, []PublicKey{{}}, "darwin", arch, false) {
 			t.Error("a disk image is taken for the program of macOS on", arch)
 		}
+	}
+}
+
+// An NXPress that runs from its AppImage of Linux takes the AppImage of the release in place of
+// its own, ready to run, and not the archive: the archive is for an NXPress outside an AppImage.
+func TestInstallAppImage(t *testing.T) {
+	private, public := testKey(t)
+	files := map[string][]byte{
+		"nxpress-1.7.4-linux-x64.AppImage": []byte("the new AppImage"),
+		"nxpress-1.7.4-linux-x64.tar.gz":   []byte("the archive"),
+	}
+	checksums := sums(files)
+	files[SumsName] = checksums
+	files[SignatureName] = Sign(private, public.ID, checksums, "NXPress 1.7.4")
+	_, release := (&fakeRelease{files: files}).serve(t)
+	program := filepath.Join(t.TempDir(), "NXPress.AppImage")
+	if err := os.WriteFile(program, []byte("the old AppImage"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	in := installer(program, []PublicKey{public})
+	in.GOOS, in.AppImage = "linux", true
+	if AssetName("linux", "amd64", "1.7.4", true) != "nxpress-1.7.4-linux-x64.AppImage" || AssetName("linux", "arm64", "1.7.4", true) != "" {
+		t.Error("AssetName of an AppImage")
+	}
+	if !Installable(release, in.Keys, "linux", "amd64", true) || Installable(release, in.Keys, "linux", "arm64", true) {
+		t.Fatal("Installable of an AppImage")
+	}
+	if err := in.Install(context.Background(), release); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(program)
+	if data, _ := os.ReadFile(program); err != nil || string(data) != "the new AppImage" {
+		t.Fatalf("program: %q %v", data, err)
+	}
+	if runtime.GOOS != "windows" && info.Mode().Perm()&0o111 == 0 {
+		t.Errorf("the new AppImage does not run: %v", info.Mode())
 	}
 }

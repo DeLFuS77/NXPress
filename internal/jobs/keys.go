@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/DeLFuS77/NXPress/internal/appimage"
 	"github.com/dtrunk90/switch-library-manager-web/settings"
 )
 
@@ -23,7 +24,7 @@ func LoadKeys(given string) (string, error) {
 		return given, nil
 	}
 	folders := []string{"."}
-	if executable, err := os.Executable(); err == nil {
+	if executable, err := appimage.Executable(); err == nil {
 		folders = append(folders, filepath.Dir(executable))
 	}
 	if home, err := os.UserHomeDir(); err == nil {
