@@ -4,7 +4,8 @@ package system
 
 import (
 	"errors"
-	"os"
+
+	"github.com/DeLFuS77/NXPress/internal/appimage"
 )
 
 // Only the Explorer of Windows opens files with NXPress or shows its menu (#87, #88).
@@ -34,4 +35,4 @@ func RelabelMenu(executable string, texts ExplorerMenu) error { return nil }
 func RemoveMenu() error                                       { return nil }
 func InstallerLanguage() string                               { return "" }
 func ExplorerPlaces() bool                                    { return false }
-func Executable() (string, error)                             { return os.Executable() }
+func Executable() (string, error)                             { return appimage.Executable() }

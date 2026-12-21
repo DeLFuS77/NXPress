@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- An AppImage for Linux PCs, with everything it needs inside: it runs where nothing can be installed, like the Desktop Mode of a Steam Deck, and updates itself in place. Thanks to @Gen0ne for the idea (#182)
+
 ## 1.7.40
 
 ### Fixes

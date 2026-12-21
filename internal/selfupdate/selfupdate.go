@@ -91,10 +91,15 @@ func Code(err error) string {
 }
 
 // AssetName is the file of a release with the program of a system: the program of Windows on
-// its own, the archive of Linux. macOS keeps its program in an app, which NXPress does not
-// replace while it runs: there it only tells of the new version.
-func AssetName(goos, goarch, tag string) string {
+// its own, the archive of Linux, or its AppImage for an NXPress that runs from one (appImage).
+// macOS keeps its program in an app, which NXPress does not replace while it runs: there it only
+// tells of the new version.
+func AssetName(goos, goarch, tag string, appImage bool) string {
 	switch {
+	case appImage && goos == "linux" && goarch == "amd64":
+		return "nxpress-" + tag + "-linux-x64.AppImage"
+	case appImage:
+		return ""
 	case goos == "windows" && goarch == "amd64":
 		return "nxpress.exe"
 	case goos == "linux" && goarch == "amd64":
@@ -107,8 +112,8 @@ func AssetName(goos, goarch, tag string) string {
 
 // Installable tells whether a release can be installed here: it is signed, there are keys to
 // check it with, and it has the program of this system.
-func Installable(release Release, keys []PublicKey, goos, goarch string) bool {
-	name := AssetName(goos, goarch, release.Tag)
+func Installable(release Release, keys []PublicKey, goos, goarch string, appImage bool) bool {
+	name := AssetName(goos, goarch, release.Tag, appImage)
 	return len(keys) > 0 && name != "" && release.Assets[SumsName] != "" && release.Assets[SignatureName] != "" && release.Assets[name] != ""
 }
 
@@ -181,6 +186,8 @@ type Installer struct {
 	// the program running, its version, its system, and the keys it checks releases with
 	Program, Version, GOOS, GOARCH string
 	Keys                           []PublicKey
+	// the program is an AppImage (Program is its file): it is replaced by the AppImage of the release
+	AppImage bool
 	// the client of the downloads, and the addresses it takes (tests give their own)
 	Client  *http.Client
 	Allowed func(*url.URL) bool
@@ -210,7 +217,7 @@ func (in Installer) Install(ctx context.Context, release Release) error {
 	if release.Prerelease && !IsBeta(in.Version) {
 		return ErrPrerelease
 	}
-	name := AssetName(in.GOOS, in.GOARCH, release.Tag)
+	name := AssetName(in.GOOS, in.GOARCH, release.Tag, in.AppImage)
 	if name == "" || release.Assets[name] == "" {
 		return ErrUnsupported
 	}
