@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Opens the window of the program just built, waits, checks it is still open and keeps a
-# screenshot of the screen as window-<name>.png. On Linux the screen is a virtual one (Xvfb).
-#   open_window.sh <name>
+# screenshot of the screen as window-<name>.png. On Linux the screen is a virtual one (Xvfb), and
+# another program of Linux can be given (the AppImage).
+#   open_window.sh <name> [program]
 set -euo pipefail
 
 name="$1"
+program="${2:-./out/nxpress}"
 shot="window-${name}.png"
 wait_seconds=15
 
@@ -13,7 +15,7 @@ case "$(uname -s)" in
 		# WebKitGTK draws in software on a screen without a GPU
 		export WEBKIT_DISABLE_DMABUF_RENDERER=1 LIBGL_ALWAYS_SOFTWARE=1
 		dbus-run-session -- xvfb-run -a -s "-screen 0 1280x860x24" bash -c '
-			./out/nxpress &
+			"'"${program}"'" &
 			pid=$!
 			sleep '"${wait_seconds}"'
 			if ! kill -0 "${pid}" 2>/dev/null; then

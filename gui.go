@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/DeLFuS77/NXPress/internal/appimage"
 	"github.com/DeLFuS77/NXPress/internal/edensaves"
 	"github.com/DeLFuS77/NXPress/internal/jobs"
 	"github.com/DeLFuS77/NXPress/internal/portable"
@@ -42,6 +43,8 @@ const singleWindow = "nxpress-window-1"
 
 // runWindow opens the window with the files given, and gives the exit code once it is closed.
 func runWindow(start launch) int {
+	// from an AppImage, its WebKitGTK finds the processes that draw the page from usr/ of it
+	start.files = appimage.WindowFolder(start.files)
 	app := &App{files: start.files, section: start.section, open: start.open}
 	var single *wailsoptions.SingleInstanceLock
 	if runtime.GOOS == "windows" {

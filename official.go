@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/DeLFuS77/NXPress/internal/appimage"
 	"github.com/DeLFuS77/NXPress/internal/selfupdate"
 )
 
@@ -82,7 +83,8 @@ func officialGet(ctx context.Context, address string) ([]byte, error) {
 
 // runningProgram is the checksum of the program running.
 func runningProgram() (string, error) {
-	program, err := os.Executable()
+	// from an AppImage, the AppImage: a file of the release on its own, in its checksums
+	program, err := appimage.Executable()
 	if err != nil {
 		return "", err
 	}

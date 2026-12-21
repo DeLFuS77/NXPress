@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/DeLFuS77/NXPress/internal/appimage"
 	"github.com/DeLFuS77/NXPress/internal/selfupdate"
 	"github.com/DeLFuS77/NXPress/internal/system"
 
@@ -98,9 +99,9 @@ func (a *App) CheckUpdate() Update {
 // it does not replace itself on, a release without signature, or a folder it cannot write in.
 func installReason(release selfupdate.Release) string {
 	switch {
-	case selfupdate.AssetName(runtime.GOOS, runtime.GOARCH, release.Tag) == "" || len(selfupdate.Keys()) == 0:
+	case selfupdate.AssetName(runtime.GOOS, runtime.GOARCH, release.Tag, appimage.Path() != "") == "" || len(selfupdate.Keys()) == 0:
 		return "unsupported"
-	case !selfupdate.Installable(release, selfupdate.Keys(), runtime.GOOS, runtime.GOARCH):
+	case !selfupdate.Installable(release, selfupdate.Keys(), runtime.GOOS, runtime.GOARCH, appimage.Path() != ""):
 		return "unsigned"
 	case !writableBeside():
 		return "write"
@@ -181,6 +182,7 @@ func (a *App) InstallUpdate() error {
 	}
 	installer := selfupdate.Installer{
 		Program: program, Version: version, GOOS: runtime.GOOS, GOARCH: runtime.GOARCH, Keys: selfupdate.Keys(),
+		AppImage: appimage.Path() != "",
 		Progress: func(step string, done, total int64) {
 			wailsruntime.EventsEmit(a.ctx, "update-progress", map[string]any{"step": step, "done": done, "total": total})
 		},

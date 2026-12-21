@@ -6,13 +6,15 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+
+	"github.com/DeLFuS77/NXPress/internal/appimage"
 )
 
 // Folder is the folder "settings" next to the program, when there is one: NXPress then
 // keeps everything it remembers there, the window, the settings of the page and the cache of the
 // files checked, and nothing in the folders of the user (#5).
 func Folder() string {
-	executable, err := os.Executable()
+	executable, err := appimage.Executable()
 	if err != nil {
 		return ""
 	}
