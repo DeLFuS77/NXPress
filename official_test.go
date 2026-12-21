@@ -105,3 +105,30 @@ func TestBuildWithoutTheOfficialTag(t *testing.T) {
 		t.Error("the page is told it is an official build")
 	}
 }
+
+// Offline, the answer is "unknown": it is asked again the next time, without closing NXPress
+// (#184: a sync.Once started again from inside its Do ended the program), and kept once known.
+func TestOfficialOnceAsksAgainWhenUnknown(t *testing.T) {
+	officialMutex.Lock()
+	officialState, officialKnown = Official{}, false
+	officialMutex.Unlock()
+	t.Cleanup(func() {
+		officialMutex.Lock()
+		officialState, officialKnown = Official{}, false
+		officialMutex.Unlock()
+	})
+	asked := 0
+	answers := []string{"unknown", "unknown", "official"}
+	check := func() Official {
+		asked++
+		return Official{State: answers[asked-1]}
+	}
+	for i, want := range []string{"unknown", "unknown", "official", "official"} {
+		if got := officialOnce(check).State; got != want {
+			t.Fatalf("answer %d: %q, want %q", i+1, got, want)
+		}
+	}
+	if asked != 3 {
+		t.Fatalf("asked %d times, want 3: a known answer is kept", asked)
+	}
+}

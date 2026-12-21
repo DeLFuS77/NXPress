@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.42
+
+### Fixes
+
+- NXPress no longer closes at once when it opens without an internet connection and the search for new versions is on. Thanks to @davidmorom for reporting it (#184)
+
 ## 1.7.41
 
 ### New

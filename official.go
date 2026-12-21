@@ -39,21 +39,30 @@ type Official struct {
 const officialDownloads = "https://github.com/DeLFuS77/NXPress/releases/download/"
 
 var (
-	officialOnce  sync.Once
+	officialMutex sync.Mutex
 	officialState Official
+	// the answer is known: a failure (offline) is asked again the next time
+	officialKnown bool
 )
 
 // Official tells whether the program running is an official version, asked once.
 func (a *App) Official() Official {
-	officialOnce.Do(func() {
+	return officialOnce(func() Official {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		officialState = checkOfficial(ctx, version, runningProgram, selfupdate.Keys(), officialGet)
-		// a failure is asked again the next time
-		if officialState.State == "unknown" {
-			officialOnce = sync.Once{}
-		}
+		return checkOfficial(ctx, version, runningProgram, selfupdate.Keys(), officialGet)
 	})
+}
+
+// officialOnce asks check until it knows the answer, and then keeps it. A sync.Once is not used:
+// starting it again from inside its Do made NXPress close at once when it was offline (#184).
+func officialOnce(check func() Official) Official {
+	officialMutex.Lock()
+	defer officialMutex.Unlock()
+	if !officialKnown {
+		officialState = check()
+		officialKnown = officialState.State != "unknown"
+	}
 	return officialState
 }
 
