@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Improvements
+
+- After the extra compression, the note says NXDock installs the file and another installer needs it decompressed first. Thanks to snuffbot1 for testing it
+
 ## 1.7.40
 
 ### Fixes

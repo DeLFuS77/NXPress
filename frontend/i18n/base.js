@@ -59,7 +59,7 @@ const noteRules = [
   [/works with: every installer but Awoo; emulators that read NSZ run it as it is/g, "worksBlocks"],
   [/works with: every installer and emulator/g, "worksAll"],
   [/works with: NXPress and NXDock only, experimental format NCZSECT2 for sparse storage: decompress it with NXPress to install it with another installer/g, "worksSparse"],
-  [/(\d+) NCA in sparse storage in the experimental format NCZSECT2: decompress it with NXPress to install it/g, "sparseNote"],
+  [/(\d+) NCA in sparse storage in the experimental format NCZSECT2: NXDock installs it, and for another installer decompress it with NXPress/g, "sparseNote"],
   [/works with: NXPress and NXDock only, experimental archive format NCZSECT3: decompress it with NXPress to install it with another installer/g, "worksArchive"],
   [/its CNMT lists (\d+) content not in the file, so installers such as Sphaira do not find it; Rebuild \(--rebuild\) makes it right/g, "missingContents"],
   [/not signed by Nintendo: (\d+) NCA rewritten by a tool, so it needs sigpatches, and some installers may not take it; Rebuild \(--rebuild\) makes it a clean package/g, "unsignedNote"],
@@ -79,7 +79,7 @@ const noteRules = [
   [/, offers (\d+) of its own/g, "noteOffers"],
   [/, can be debugged/g, "noteDebug"],
   [/; signature of the ACID not checked \(it needs a key of Nintendo that NXPress does not carry\)/g, "noteAcid"],
-  [/(\d+) LZ4 blocks of Nintendo kept decompressed in the experimental archive format NCZSECT3: decompress it with NXPress to install it/g, "archiveNote"],
+  [/(\d+) LZ4 blocks of Nintendo kept decompressed in the experimental archive format NCZSECT3: NXDock installs it, and for another installer decompress it with NXPress/g, "archiveNote"],
   // Recompress with the extra compression or back from it (#92)
   [/it holds a game in sparse storage, which only the extra compression \(NCZSECT2\) compresses: there is no NSZ of it that installers read, so it stays as it is; Decompress makes an NSP of it/g, "sparseNoPlain"],
   [/it changes format through a decompressed copy, which needs prod\.keys/g, "throughKeys"],
