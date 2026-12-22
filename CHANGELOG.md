@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.43
+
+### Improvements
+
+- After the extra compression and in the details of a file, NCZSECT2 says Tinwoo installs it too, besides NXDock. Thanks to snuffbot1 for telling it
+
 ## 1.7.42
 
 ### Fixes
