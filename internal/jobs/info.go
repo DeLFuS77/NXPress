@@ -201,7 +201,7 @@ func describe(path string) []string {
 	case facts.Archive > 0:
 		lines = append(lines, "works with: NXPress and NXDock only, experimental archive format NCZSECT3: decompress it with NXPress to install it with another installer")
 	case facts.Sparse > 0:
-		lines = append(lines, "works with: NXPress and NXDock only, experimental format NCZSECT2 for sparse storage: decompress it with NXPress to install it with another installer")
+		lines = append(lines, "works with: NXPress, NXDock and Tinwoo only, experimental format NCZSECT2 for sparse storage: decompress it with NXPress to install it with another installer")
 	case facts.Solid > 0:
 		lines = append(lines, "works with: every installer (NXDock, DBI, Tinfoil, Awoo, CyberFoil, Sphaira); emulators need it decompressed")
 	case facts.Blocks > 0:
