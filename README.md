@@ -81,7 +81,7 @@ Every new file is written under a hidden name, saved to the disk, checked, and o
 - **Base games in sparse storage**, released cut down to go with their day-one update. The NCZ format cannot hold them, so nsz and every other compressor leave them as they are. NXPress writes them in an extension of NCZ, NCZSECT2, described in [docs/ncz-sparse.md](docs/ncz-sparse.md).
 - **The data Nintendo compressed with LZ4** inside many recent games and updates, which zstd can hardly shrink. NXPress keeps those blocks decompressed and makes them again, byte for byte, with the two LZ4 compressors of Nintendo, when the file is decompressed: NCZSECT3, described in [docs/lz4-archive.md](docs/lz4-archive.md).
 
-Each file gets what it needs, and one that needs neither stays a plain NSZ that every installer reads. Installers do not read the two extensions yet: decompress such a file with NXPress before installing it. `--sparse` and `--archive` turn on one half each.
+Each file gets what it needs, and one that needs neither stays a plain NSZ that every installer reads. NXDock installs both, and Tinwoo installs NCZSECT2; for another installer, decompress such a file with NXPress first. `--sparse` and `--archive` turn on one half each.
 
 ## Optimize for install (experimental)
 
