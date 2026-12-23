@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.44
+
+### Fixes
+
+- On Windows, a save of Eden or Citron goes in at once even when another program, such as an antivirus, is reading it
+
 ## 1.7.43
 
 ### Improvements
