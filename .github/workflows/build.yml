@@ -195,10 +195,18 @@ jobs:
           $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\NXPress"
           if (-not (Test-Path "$folder\nxpress.exe") -or -not (Test-Path "$folder\uninstall.exe")) { throw "not installed" }
           if ((Get-ItemProperty $key).InstallLocation -ne $folder) { throw "not in Installed apps" }
+          # winget installs it silent: it is found in the Start menu, and an NXPress open is told
+          $start = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\NXPress.lnk"
+          if (-not (Test-Path $start)) { throw "not in the Start menu" }
+          $open = [IO.File]::Open("$folder\nxpress.exe", "Open", "Read", "Read")
+          $code = (Start-Process -FilePath $setup.FullName -ArgumentList "/S" -Wait -PassThru).ExitCode
+          $open.Close()
+          if ($code -ne 3) { throw "code $code with NXPress open" }
           & "$folder\nxpress.exe" --version
           Start-Process -FilePath "$folder\uninstall.exe" -ArgumentList "/S", "_?=$folder" -Wait
           if (Test-Path "$folder\nxpress.exe") { throw "not uninstalled" }
           if (Test-Path $key) { throw "still in Installed apps" }
+          if (Test-Path $start) { throw "still in the Start menu" }
 
       # the disk image opens with NXPress.app and the link to Applications, and nothing else; the
       # app copied from it, as the Finder does when it is dragged, keeps its signature and runs

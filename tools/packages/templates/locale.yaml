@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
+
+PackageIdentifier: DeLFuS77.NXPress
+PackageVersion: {{.Version}}
+PackageLocale: en-US
+Publisher: DeLFuS77
+PublisherUrl: https://github.com/DeLFuS77
+PublisherSupportUrl: https://github.com/DeLFuS77/NXPress/issues
+PackageName: NXPress
+PackageUrl: https://github.com/DeLFuS77/NXPress
+License: AGPL-3.0
+LicenseUrl: https://github.com/DeLFuS77/NXPress/blob/{{.Version}}/LICENSE
+ShortDescription: Compress, decompress, verify and convert your own Nintendo Switch game dumps.
+Description: |-
+  NXPress compresses the game dumps of your own console to NSZ, XCZ and NUP, turns them back, verifies them, and joins, splits and converts them, with a window or from the command line.
+  It needs your own prod.keys, dumped from your own console; none is included.
+Moniker: nxpress
+Tags:
+- compression
+- nintendo-switch
+- nsz
+- xcz
+ReleaseNotesUrl: https://github.com/DeLFuS77/NXPress/releases/tag/{{.Version}}
+Documentations:
+- DocumentLabel: Wiki
+  DocumentUrl: https://github.com/DeLFuS77/NXPress/wiki
+ManifestType: defaultLocale
+ManifestVersion: 1.28.0

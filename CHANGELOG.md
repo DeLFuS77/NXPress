@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.45
+
+### Fixes
+
+- On Windows, installed silently (`/S`), NXPress is in the Start menu, and the installer ends with code 3 when NXPress is open
+- After NXPress updates itself, Installed apps of Windows tells the new version
+
 ## 1.7.44
 
 ### Fixes
