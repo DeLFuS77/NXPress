@@ -41,6 +41,10 @@ func TestDmgWindow(t *testing.T) {
 			t.Errorf("settings.py has no %s", want)
 		}
 	}
+	// the mark of a hidden extension breaks the strict check of the signature
+	if strings.Contains(text, "\nhide_extensions") {
+		t.Error("settings.py hides the extension of the app")
+	}
 	for name, size := range map[string]image.Point{"background.png": {540, 360}, "background@2x.png": {1080, 720}} {
 		file, err := os.Open(filepath.Join(dmgFolder, name))
 		if err != nil {

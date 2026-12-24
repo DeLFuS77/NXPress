@@ -11,7 +11,7 @@ format = "UDZO"
 filesystem = "HFS+"
 files = [(app, "NXPress.app")]
 symlinks = {"Applications": "/Applications"}
-hide_extensions = ["NXPress.app"]
+# no hide_extensions: it writes a mark of the Finder on the app that codesign --strict does not take
 icon = app + "/Contents/Resources/icon.icns"
 
 background = defines["background"]

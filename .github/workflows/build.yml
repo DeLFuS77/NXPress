@@ -223,7 +223,7 @@ jobs:
           test "$(readlink "${mount}/Applications")" = "/Applications"
           apps=$(mktemp -d)
           ditto "${mount}/NXPress.app" "${apps}/NXPress.app"
-          codesign --verify "${apps}/NXPress.app"
+          codesign --verify --deep --strict "${apps}/NXPress.app"
           "${apps}/NXPress.app/Contents/MacOS/nxpress" --version
           rm -rf "${apps}/NXPress.app"
           test ! -e "${apps}/NXPress.app"

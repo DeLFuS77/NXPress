@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- On macOS, NXPress copied from the disk image passes the strict check of its signature
+
 ## 1.7.45
 
 ### Fixes
