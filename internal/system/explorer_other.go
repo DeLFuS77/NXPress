@@ -34,5 +34,6 @@ func AddMenu(executable string, texts ExplorerMenu) error     { return errNoExpl
 func RelabelMenu(executable string, texts ExplorerMenu) error { return nil }
 func RemoveMenu() error                                       { return nil }
 func InstallerLanguage() string                               { return "" }
+func TellInstalledVersion(executable, version string)         {}
 func ExplorerPlaces() bool                                    { return false }
 func Executable() (string, error)                             { return appimage.Executable() }

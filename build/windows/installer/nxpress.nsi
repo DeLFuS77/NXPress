@@ -284,6 +284,11 @@ Function .onInit
       StrCpy $NeedsAdmin 1
     ${EndIf}
   ${EndIf}
+  ; a silent install, as winget does it, shows no options: NXPress goes in the Start menu, where
+  ; it can be found, and the rest is left to its Settings
+  ${If} ${Silent}
+    StrCpy $OptStart ${BST_CHECKED}
+  ${EndIf}
   !insertmacro ExtractImages
 FunctionEnd
 
@@ -511,7 +516,8 @@ Section "NXPress"
     ${If} $R0 = 0
       ${Break}
     ${EndIf}
-    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(CloseApp)" /SD IDCANCEL IDRETRY +2
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(CloseApp)" /SD IDCANCEL IDRETRY +3
+    SetErrorLevel 3 ; told to who runs it silent: NXPress is open
     Quit
   ${Loop}
   ${If} $NeedsAdmin = 1
@@ -668,7 +674,8 @@ Section "Uninstall"
     ${If} $R0 = 0
       ${Break}
     ${EndIf}
-    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(CloseApp)" /SD IDCANCEL IDRETRY +2
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(CloseApp)" /SD IDCANCEL IDRETRY +3
+    SetErrorLevel 3 ; told to who runs it silent: NXPress is open
     Quit
   ${Loop}
   ; what NXPress added to Windows, by NXPress, for this user: only what is for this copy

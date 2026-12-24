@@ -172,3 +172,24 @@ func TestCommandProgram(t *testing.T) {
 		}
 	}
 }
+
+// Installed apps tells the version of the NXPress installed after it updates itself; another
+// copy, such as a portable one, changes nothing, nor adds NXPress where it is not installed.
+func TestTellInstalledVersion(t *testing.T) {
+	path := testExplorer(t) + `\Microsoft\Windows\CurrentVersion\Uninstall\NXPress`
+	TellInstalledVersion(`C:\Tools\NXPress\nxpress.exe`, "1.7.45")
+	if exists(t, path) {
+		t.Fatal("added where it is not installed")
+	}
+	writeString(path, "InstallLocation", `C:\Tools\NXPress`)
+	writeString(path, "DisplayVersion", "1.7.44")
+	for _, c := range []struct{ executable, version, want string }{
+		{`D:\Portable\nxpress.exe`, "1.7.45", "1.7.44"},
+		{`c:\tools\nxpress\nxpress.exe`, "1.7.45", "1.7.45"},
+	} {
+		TellInstalledVersion(c.executable, c.version)
+		if got := readString(registry.CURRENT_USER, path, "DisplayVersion"); got != c.want {
+			t.Errorf("%s: %q, not %q", c.executable, got, c.want)
+		}
+	}
+}

@@ -46,6 +46,9 @@ func afterUpdate(args []string) []string {
 	}
 	if program, err := system.Executable(); err == nil {
 		selfupdate.CleanOld(program)
+		if _, ok := versionNumbers(version); ok {
+			system.TellInstalledVersion(program, version)
+		}
 	}
 	return args
 }
