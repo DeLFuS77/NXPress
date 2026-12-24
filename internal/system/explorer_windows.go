@@ -356,6 +356,20 @@ func InstallerLanguage() string {
 	return readString(registry.CURRENT_USER, `Software\NXPress`, "Language")
 }
 
+// TellInstalledVersion writes the version of the NXPress installed in Installed apps, when it is
+// this copy: an update of NXPress replaces the program without the installer, and Windows and
+// winget would go on telling the version of before.
+func TellInstalledVersion(executable, version string) {
+	path := explorer.software + `\Microsoft\Windows\CurrentVersion\Uninstall\NXPress`
+	folder := readString(registry.CURRENT_USER, path, "InstallLocation")
+	if folder == "" || !strings.EqualFold(filepath.Clean(folder), filepath.Dir(executable)) {
+		return
+	}
+	if readString(registry.CURRENT_USER, path, "DisplayVersion") != version {
+		writeString(path, "DisplayVersion", version)
+	}
+}
+
 // ExplorerPlaces says whether this system has them.
 func ExplorerPlaces() bool { return true }
 

@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+
+PackageIdentifier: DeLFuS77.NXPress
+PackageVersion: {{.Version}}
+Platform:
+- Windows.Desktop
+MinimumOSVersion: 10.0.0.0
+InstallerType: nullsoft
+Scope: user
+InstallModes:
+- interactive
+- silent
+UpgradeBehavior: install
+ExpectedReturnCodes:
+- InstallerReturnCode: 3
+  ReturnResponse: packageInUse
+ProductCode: NXPress
+ReleaseDate: {{.Date}}
+Installers:
+- Architecture: x64
+  InstallerUrl: {{.Base}}{{.Setup}}
+  InstallerSha256: {{upper (sum .Setup)}}
+ManifestType: installer
+ManifestVersion: 1.28.0
