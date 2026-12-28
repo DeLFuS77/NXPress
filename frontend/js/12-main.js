@@ -109,6 +109,8 @@ async function main() {
   $(chosen.toCard === true ? "convert-to-card" : "convert-to-nsp").checked = true;
   state.packTemplate = text(chosen.packTemplate) || await app().DefaultPackTemplate();
   $("pack-template").value = state.packTemplate;
+  state.extractTemplate = text(chosen.extractTemplate) || await app().DefaultExtractTemplate();
+  $("extract-template").value = state.extractTemplate;
 
   $("level").oninput = () => { $("preset").value = ""; render(); };
   document.querySelectorAll("[data-level]").forEach(button => { button.onclick = () => { $("level").value = button.dataset.level; $("preset").value = ""; save("settings", settings()); render(); }; });
@@ -295,12 +297,14 @@ async function main() {
     refill(state.sources.length ? state.sources : state.items.map(item => item.path), true, true);
   };
   $("overwrite").addEventListener("change", previewPacks);
-  for (const field of [$("template"), $("pack-template")]) {
+  for (const field of [$("template"), $("pack-template"), $("extract-template")]) {
     field.addEventListener("input", () => fitTemplate(field));
     field.addEventListener("keydown", event => { if (event.key === "Enter") event.preventDefault(); });
   }
   $("pack-template").oninput = () => { state.packTemplate = $("pack-template").value; save("settings", settings()); previewPacks(); };
   $("pack-template-reset").onclick = async () => { state.packTemplate = await app().DefaultPackTemplate(); $("pack-template").value = state.packTemplate; save("settings", settings()); };
+  $("extract-template").oninput = () => { state.extractTemplate = $("extract-template").value; save("settings", settings()); previewPacks(); };
+  $("extract-template-reset").onclick = async () => { state.extractTemplate = await app().DefaultExtractTemplate(); $("extract-template").value = state.extractTemplate; save("settings", settings()); previewPacks(); };
   // the menu of NXPress in the Explorer, in the language of the page (#88), and the program of
   // its files (#87): added when not there or there for another copy, else taken away
   $("explorer-menu").onclick = () => setExplorer(() => app().SetExplorerMenu(state.explorer.menu !== "here", menuTexts()), () => save("menuLanguage", state.language));

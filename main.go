@@ -63,7 +63,7 @@ type launch struct {
 }
 
 // sections are the ones the menu of the Explorer can ask for, by their names in the page.
-var sections = []string{"compress", "decompress", "recompress", "trim", "verify", "convert", "split", "pack", "info", "fat32", "rename"}
+var sections = []string{"compress", "decompress", "recompress", "trim", "verify", "convert", "split", "extract", "pack", "info", "fat32", "rename"}
 
 // windowLaunch tells whether the arguments open the window, and with what: nothing; a notice
 // clicked; only files or folders, dropped on NXPress or sent to it from the Explorer; --open and

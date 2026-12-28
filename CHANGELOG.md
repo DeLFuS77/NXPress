@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### New
+
+- New section, Extract (`--extract`): the ExeFS and the RomFS of a game, its newest update and its DLC in a folder, from NSP, NSZ, XCI and XCZ files, with an `info.txt` that tells the IDs, versions and build IDs. Thanks to Gen0ne for the idea (#189)
+
+### Improvements
+
+- The whole menu on the left fits in the smallest window
+
 ### Fixes
 
 - On macOS, NXPress copied from the disk image passes the strict check of its signature

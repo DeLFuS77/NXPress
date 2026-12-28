@@ -364,8 +364,9 @@ function render() {
   $("nup-raw-big-field").hidden = packNx();
   const keptText = dumps ? ($("remove-dumps").checked ? (toBin ? "removeDumpsTrashGo" : "removeDumpsGo") : "removeKeepsDumps") : "removeKeepsNup";
   $("remove-warning").textContent = [(kept < state.items.length || !kept) && t(toBin ? "removeTrashWarning" : "removeWarning"), kept && t(keptText)].filter(Boolean).join(" ");
-  $("remove-warning").hidden = !$("remove").checked;
-  $("par2-amount").hidden = !$("par2").checked;
+  // Extract keeps the originals always, and makes no recovery data
+  $("remove-warning").hidden = !$("remove").checked || state.mode === "extract";
+  $("par2-amount").hidden = !$("par2").checked || state.mode === "extract";
   // the folders a watch looks at (#77): the ones added with Add folder or dropped, not the files
   // added on their own
   const watched = state.sources.filter(path => !/\.(nsp|nsz|xci|xcz|nup|nx)$/i.test(path));
@@ -395,7 +396,7 @@ function render() {
   $("gauge-size").style.width = (100 - (level - 1) * 1.6) + "%";
   $("gauge-speed").style.width = Math.max(8, 100 - (level - 1) * 5.1) + "%";
   // one file with everything goes next to the files, in the folder of the first one
-  const nextTo = t(state.mode === "pack" && !packEach() ? "nextToFiles" : "nextTo");
+  const nextTo = t(state.mode === "pack" && !packEach() || state.mode === "extract" ? "nextToFiles" : "nextTo");
   $("output").textContent = state.output ? ltr(state.output) : nextTo;
   $("output").title = state.output;
   // a path is cut at its start, to show its end; the sentence shown when there is none is read whole
@@ -407,7 +408,7 @@ function render() {
   $("pack-kind").hidden = onlyDumps();
   $("pack-template-title").textContent = t(onlyDumps() || packEmu() ? (packNx() ? "nxTemplate" : "nupTemplate") : $("pack-games").checked ? "packTemplate" : "packOneName");
   $("pack-games-fields").hidden = !($("pack-games").checked || $("pack-emu").checked) || onlyDumps();
-  for (const field of [$("template"), $("pack-template")]) if (field.offsetParent) fitTemplate(field);
+  for (const field of [$("template"), $("pack-template"), $("extract-template")]) if (field.offsetParent) fitTemplate(field);
   $("dat").textContent = state.dat ? ltr(state.dat) : t("noDat");
   $("dat").title = state.dat;
   $("dat").classList.toggle("empty", !state.dat);

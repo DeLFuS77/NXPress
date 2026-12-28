@@ -776,13 +776,37 @@ func (a *App) NupNames(dirs []string, template string) map[string]string {
 }
 
 func (a *App) PackPlan(files []string, origins []string, output string, template string) []PackGame {
+	if template == "" {
+		template = jobs.DefaultPackTemplate
+	}
+	return gamePlan(files, origins, output, func(o jobs.Options, id uint64, files []string, next string) string {
+		if packed := jobs.PackedAlready(o, id, files, next); packed != "" {
+			return packed
+		}
+		extension, err := jobs.PackKind(files)
+		if err != nil {
+			return ""
+		}
+		return jobs.PackedAmong(o, files, template, extension, next)
+	})
+}
+
+// ExtractPlan tells the games Extract would write a folder of, as PackPlan does: Packed is the
+// folder there already under the name one would get, which the work leaves as it is.
+func (a *App) ExtractPlan(files []string, origins []string, output string, template string) []PackGame {
+	return gamePlan(files, origins, output, func(o jobs.Options, _ uint64, files []string, next string) string {
+		o.PackName = template
+		return jobs.ExtractedAlready(o, files, next)
+	})
+}
+
+// gamePlan tells the games of the files given, and what made finds of each where its new file or
+// folder would go.
+func gamePlan(files []string, origins []string, output string, made func(o jobs.Options, id uint64, files []string, next string) string) []PackGame {
 	sources, _ := jobs.Inputs(files, []string{".nsp", ".nsz", ".xci", ".xcz"})
 	order, groups, _ := jobs.GameGroups(sources)
 	o := jobs.Options{Output: output, Files: files, Origins: origins}
 	folders := jobs.GivenFolders(o)
-	if template == "" {
-		template = jobs.DefaultPackTemplate
-	}
 	plan := []PackGame{}
 	for _, id := range order {
 		game := PackGame{ID: fmt.Sprintf("%016X", id), Files: groups[id]}
@@ -793,13 +817,8 @@ func (a *App) PackPlan(files []string, origins []string, output string, template
 			game.Name = filepath.Base(groups[id][0])
 		}
 		game.Update, game.Dlcs, game.Titles = jobs.EmuContents(groups[id])
-		next := jobs.PackFolder(groups[id], sources, folders)
-		if packed := jobs.PackedAlready(o, id, groups[id], next); packed != "" {
-			game.Packed = filepath.Base(packed)
-		} else if extension, err := jobs.PackKind(groups[id]); err == nil {
-			if again := jobs.PackedAmong(o, groups[id], template, extension, next); again != "" {
-				game.Packed = filepath.Base(again)
-			}
+		if there := made(o, id, groups[id], jobs.PackFolder(groups[id], sources, folders)); there != "" {
+			game.Packed = filepath.Base(there)
 		}
 		plan = append(plan, game)
 	}
@@ -809,6 +828,11 @@ func (a *App) PackPlan(files []string, origins []string, output string, template
 // DefaultPackTemplate is the name of the pack of each game when none is chosen.
 func (a *App) DefaultPackTemplate() string {
 	return jobs.DefaultPackTemplate
+}
+
+// DefaultExtractTemplate is the name of the folder of each game in Extract when none is chosen.
+func (a *App) DefaultExtractTemplate() string {
+	return jobs.DefaultExtractTemplate
 }
 
 // DefaultTemplate is the template of names offered first.
@@ -927,6 +951,8 @@ type Request struct {
 	TotalThreads int `json:"totalThreads"`
 	// the files waiting start biggest first
 	BiggestFirst bool `json:"biggestFirst"`
+	// Extract: the name of the folder of each game
+	ExtractTemplate string `json:"extractTemplate"`
 }
 
 // requestOptions are the options of the work the page asks for, before they are checked.
@@ -1010,11 +1036,14 @@ func (a *App) requestOptions(request Request) jobs.Options {
 		if request.Published {
 			o.Versions = a.versions.Load()
 		}
+	case "extract":
+		// the originals stay, and a folder there already is never written into, whatever was
+		// chosen for the other sections
+		o.Extract, o.PackName, o.Origins = true, request.ExtractTemplate, request.Origins
+		o.RmSource, o.Overwrite, o.Par2, o.Watch = false, false, 0, false
+		o.SkipGames = skipGames(request.SkipGames)
 	case "pack":
-		o.SkipGames = map[string]bool{}
-		for _, id := range request.SkipGames {
-			o.SkipGames[strings.ToUpper(id)] = true
-		}
+		o.SkipGames = skipGames(request.SkipGames)
 		// a SuperNSP per game, or one file with everything, named by its template next to the
 		// files or in Save to; a file chosen by name is a work of a window before 1.3.0, resumed
 		o.Origins = request.Origins
@@ -1033,6 +1062,15 @@ func (a *App) requestOptions(request Request) jobs.Options {
 		o.Verify = true
 	}
 	return o
+}
+
+// skipGames are the games left out in the window, by their IDs.
+func skipGames(ids []string) map[string]bool {
+	left := map[string]bool{}
+	for _, id := range ids {
+		left[strings.ToUpper(id)] = true
+	}
+	return left
 }
 
 // Start does the work in the background: the page follows it by the events "progress", "done"
@@ -1635,8 +1673,8 @@ func (w *window) Progress(path string, step string) func(done int64, total int64
 
 func (w *window) Done(path string, output string, note string, err error) {
 	result := map[string]any{"file": path, "output": output, "note": note}
-	// the size of the new file, for the savings the page adds up
-	if info, err := os.Stat(output); output != "" && err == nil {
+	// the size of the new file, for the savings the page adds up; a new folder saves nothing
+	if info, err := os.Stat(output); output != "" && err == nil && !info.IsDir() {
 		result["size"] = info.Size()
 	}
 	switch {

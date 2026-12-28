@@ -56,7 +56,7 @@ function settings() {
     overwrite: $("overwrite").checked, removeSource: $("remove").checked, removeDumps: $("remove-dumps").checked, output: state.output, dat: state.dat, verifyLevel: state.verifyLevel,
     nupRawBig: $("nup-raw-big").checked, packNx: state.packFormat === "nx",
     watch: $("watch").checked, noCache: $("no-cache").checked, template: state.template, keepNamed: $("keep-named").checked,
-    packGames: $("pack-games").checked, packEmu: $("pack-emu").checked, packTemplate: state.packTemplate,
+    packGames: $("pack-games").checked, packEmu: $("pack-emu").checked, packTemplate: state.packTemplate, extractTemplate: state.extractTemplate,
     // Convert: NSP and NSZ into game cards instead of game cards into NSP and NSZ (#127)
     toCard: $("convert-to-card").checked,
     lowPriority: $("low-priority").checked,
@@ -229,7 +229,7 @@ async function start(mode, extra) {
   // what to take out of each NUP in Split (#138)
   const splitParts = {};
   if (mode === "split") for (const item of state.items) if (item.splitParts && /\.nup$/i.test(item.path)) splitParts[item.path] = item.splitParts;
-  const request = { mode, files, ...chosen, watch: watches, levels: false, skipGames: [...state.skipGames], origins: state.sources, published: $("published").checked, nupIcons, nupIconCrops, splitParts, trash: state.removal !== "delete", noTrash: "", ...(extra || {}) };
+  const request = { mode, files, ...chosen, watch: watches, levels: false, skipGames: [...skipOf(mode)], origins: state.sources, published: $("published").checked, nupIcons, nupIconCrops, splitParts, trash: state.removal !== "delete", noTrash: "", ...(extra || {}) };
   // only the works that compress share a total of threads, the biggest first; the others take
   // the files at once alone, Auto being one at a time
   if (!sharesThreads(mode)) Object.assign(request, { totalThreads: 0, biggestFirst: false });
@@ -526,6 +526,8 @@ function listen() {
     // the end of the work: the space saved counts up, and the bar glows when nothing failed
     state.celebrate = !event.cancelled;
     render();
+    // the games just extracted are told as there
+    if (state.mode === "extract") previewPacks();
     if (!event.cancelled && !event.failed) replay("glow", document.querySelector(".actions"));
     if (!($("when-done").value && !(state.lastRun && state.lastRun.watch))) showDone(event, status);
     // a Rename can be undone from the notice at the bottom, once the card of its end is closed

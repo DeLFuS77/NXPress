@@ -24,6 +24,10 @@ import (
 // RomFS of each DLC. The folders are the ones of an unpacked NUP, which is a dump folder too, so
 // Combine makes a NUP or a .nx of them again.
 
+// DefaultExtractTemplate is the name of the folder of each game when no other is given: the one
+// its NUP would get.
+const DefaultExtractTemplate = emuTemplate
+
 // extractInfo is the file of the folder of a game that tells what it holds.
 const extractInfo = "info.txt"
 
@@ -81,11 +85,7 @@ func extractGame(ctx context.Context, o Options, files []string, next string, ou
 	if err != nil {
 		return "", "", err
 	}
-	template := o.PackName
-	if template == "" || template == DefaultPackTemplate {
-		template = emuTemplate
-	}
-	name, err := packName(o, files, template, "", 0, next)
+	name, err := extractFolder(o, files, next)
 	if err == nil {
 		err = claim(ctx, files[0], name)
 	}
@@ -168,6 +168,28 @@ func extractGame(ctx context.Context, o Options, files []string, next string, ou
 		return name, "", modified(joinNotes(append(notes, fmt.Sprintf("%d NCA changed by a tool: the folder holds the game as the tool left it", changed))...))
 	}
 	return name, joinNotes(notes...), nil
+}
+
+// extractFolder is the folder the files of a game go in: named by --pack-name, in -o or in next.
+func extractFolder(o Options, files []string, next string) (string, error) {
+	template := o.PackName
+	if template == "" {
+		template = DefaultExtractTemplate
+	}
+	return packName(o, files, template, "", 0, next)
+}
+
+// ExtractedAlready is the folder the game of the files given would go in, when something has its
+// name already, so the game would be left as it is; "" when nothing has.
+func ExtractedAlready(o Options, files []string, next string) string {
+	folder, err := extractFolder(o, files, next)
+	if err != nil {
+		return ""
+	}
+	if _, err := os.Lstat(folder); err != nil {
+		return ""
+	}
+	return folder
 }
 
 // gameTitles reads the titles of the files of a game, and tells what cannot be extracted before

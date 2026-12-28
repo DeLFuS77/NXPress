@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 
@@ -19,9 +20,13 @@ func (a *App) SpaceCheck(request Request) []space.Short {
 // parts, for a file in parts), and an NSZ or XCZ decompressed as big as its content.
 func spaceShort(request Request, free func(string) (int64, error)) []space.Short {
 	switch request.Mode {
-	case "compress", "decompress", "recompress", "trim", "convert", "fat32", "split", "pack":
+	case "compress", "decompress", "recompress", "trim", "convert", "fat32", "split", "pack", "extract":
 	default:
 		return nil
+	}
+	// the games go one at a time, each in a folder of its own
+	if request.Mode == "extract" {
+		return space.Needed(extractSpace(request), 1, free)
 	}
 	replaces := request.RemoveSource || request.Output == "" && (request.Mode == "recompress" || request.Mode == "trim" || request.Mode == "fat32")
 	files := []space.File{}
@@ -60,4 +65,51 @@ func spaceShort(request Request, free func(string) (int64, error)) []space.Short
 	// the files made at once are the most the work starts at once: with a total of threads and
 	// no files at once asked, one for every 3 threads
 	return space.Needed(files, jobs.FilesAtOnce(jobs.Options{Multi: request.Multi, TotalThreads: request.TotalThreads}), free)
+}
+
+// extractSpace weighs what the games of Extract take: the content of their files, and the RomFS of
+// the game once more with an update, whose RomFS is written whole. An NSZ, XCI or XCZ is read
+// through an NSP beside the new folder, which goes once its game is done.
+func extractSpace(request Request) []space.File {
+	left := map[string]bool{}
+	for _, id := range request.SkipGames {
+		left[strings.ToUpper(id)] = true
+	}
+	sources, _ := jobs.Inputs(request.Files, jobs.Takes["extract"])
+	order, groups, _ := jobs.GameGroups(sources)
+	files := []space.File{}
+	for _, id := range order {
+		if left[fmt.Sprintf("%016X", id)] {
+			continue
+		}
+		folder := filepath.Dir(groups[id][0])
+		if request.Output != "" {
+			folder = request.Output
+		}
+		update, _, _ := jobs.EmuContents(groups[id])
+		written, through := int64(0), int64(0)
+		for i, path := range groups[id] {
+			size, ok := space.OriginalSize(path)
+			if !ok {
+				continue
+			}
+			if facts, err := switchfs.DescribeFile(path); err == nil {
+				size = max(size, facts.DecompressedSize)
+			}
+			written += size
+			// the game is the first of its files
+			if i == 0 && update > 0 {
+				written += size
+			}
+			if !strings.EqualFold(filepath.Ext(path), ".nsp") {
+				through += size
+			}
+		}
+		drive := space.VolumeOf(folder)
+		files = append(files, space.File{Folder: folder, Drive: drive, Size: written, Most: written})
+		if through > 0 {
+			files = append(files, space.File{Folder: folder, Drive: drive, Size: through, Most: through, Replaces: true})
+		}
+	}
+	return files
 }

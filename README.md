@@ -46,7 +46,7 @@ For Windows there is also a portable download (`…-windows-x64-portable.zip`): 
 Drop files or folders on the window, or on NXPress itself; on Windows it can add itself to "Send to", to the right-click menu, and open Switch files with a double click (Settings › Windows Explorer). Each game shows with its cover, name, title ID and version, in a list or as a grid of covers; the list sorts by name, size or state, and each file has a menu on a right click. The menu on the left groups the sections by what they are for:
 
 - **Space**: compress, decompress, recompress (solid or in blocks, at another level, without the NSP in between, or to the extra compression and back) and trim (the padding of XCI files and the delta fragments of updates)
-- **Organize**: combine a game, its updates and DLC into one SuperNSP or into its XCI, or a whole collection into a SuperNSP per game, named by a template; split them back, byte for byte; FAT32 parts for microSD cards; convert XCI to NSP; rename files by what they hold
+- **Organize**: combine a game, its updates and DLC into one SuperNSP or into its XCI, or a whole collection into a SuperNSP per game, named by a template; split them back, byte for byte; extract the ExeFS and the RomFS of a game to a folder; FAT32 parts for microSD cards; convert XCI to NSP; rename files by what they hold
 - **Check**: verify files by their hashes, by the signature of Nintendo or both, also against a DAT of No-Intro and others, and see the details of a file: its titles, how it is stored and what it works with. NUP files are verified and shown too, made of dump folders and turned back into folders, without keys (see [NUP files](#nup-files))
 
 While it works, each file has its bar split in its steps (the work, then the check of what it wrote), the window tells the speed and the time left, and on Windows the button of the taskbar shows the progress. It can pause, keeps the computer awake, tells with a notice of the system when long work is done and can turn the computer off after. Before it starts it checks that the new files fit on each drive, and at the end a card tells the space saved and what saved the most. The files left unfinished when it was closed are offered when it opens again, and Copy report puts the result of every file on the clipboard, to paste in an issue.
@@ -123,6 +123,7 @@ nxpress -i game.nup                 show the packages of a NUP, with their files
 nxpress --nup "Game dump"           pack a dump folder (base, updates, dlc) into a NUP next to it
 nxpress --pack-nup games            one NUP per game of NSP/XCI files: the game, its newest update and its DLC (needs prod.keys)
 nxpress --pack-nx games             the same, as one .nx per game
+nxpress --extract games             a folder per game with the files of the game, its newest update and its DLC (needs prod.keys)
 nxpress -D game.nup                 turn a NUP back into a folder, each file checked by its SHA-256
 nxpress --to-nx game.nup            pack a NUP or a dump folder into a .nx (NXFormat) next to it
 nxpress --nup game.nx               pack a .nx into a NUP next to it
@@ -138,6 +139,20 @@ nxpress -C --recursive games        take the files in the folders inside too
 `nxpress --help` lists every option. The options of nsz work the same, so NXPress can take its place in scripts.
 
 The keys are read from `--keys`, or from a `prod.keys` or `keys.txt` next to NXPress, in the working folder or in `~/.switch`. NUP files need none.
+
+## Extract the files of a game
+
+Extract (`--extract`) reads NSP, NSZ, XCI and XCZ files with your `prod.keys` and writes the files of each game in a folder of its own, next to them or in the folder chosen:
+
+```
+Game [0100000000010000][v65536]
+├─ info.txt                          the name, title IDs, versions, build IDs and DLC
+├─ base/exefs, base/romfs            the game
+├─ updates/65536/exefs, …/romfs      its newest update, the RomFS whole and not only what changes
+└─ dlc/0100000000011001/0/base/romfs each DLC, by its title ID and version
+```
+
+Each NCA is checked by its hash before, the originals stay, and a folder there already is never written into. It is the layout of a dump folder, so Combine makes a NUP or a .nx of it again. A game of more than one program is not extracted, and an update or a DLC needs its game among the files.
 
 ## NUP files
 
