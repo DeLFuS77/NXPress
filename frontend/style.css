@@ -101,7 +101,7 @@ nav .group:first-child { padding-top: 2px; }
 nav button { position: relative; text-align: left; border-color: transparent; background: transparent; padding: 5px 10px 5px 8px; display: flex; gap: 10px; align-items: center; border-radius: var(--radius); }
 nav button > span { min-width: 0; }
 /* on a short window the modes keep their names only */
-@media (max-height: 780px) { nav button small { display: none !important; } nav button { padding: 4px 10px 4px 8px !important; } nav .group { padding-top: 8px !important; } }
+@media (max-height: 855px) { nav button small { display: none !important; } nav button { padding: 4px 10px 4px 8px !important; } nav .group { padding-top: 8px !important; } }
 nav button b { display: block; font-weight: 600; }
 nav button small { display: block; font-size: 11px; color: var(--muted); }
 nav button.on { background: var(--hover); }
@@ -714,6 +714,14 @@ sentence under the title gives its room to the list */
   nav .tile { width: 28px; height: 28px; border-radius: 8px; }
   nav .group { padding: 8px 12px 2px !important; }
   .side-foot { padding-top: 6px; }
+}
+/* the whole menu fits the smallest window too */
+@media (max-height: 680px) {
+  nav { padding-top: 6px; padding-bottom: 6px; }
+  nav button { padding-top: 2px !important; padding-bottom: 2px !important; }
+  nav .tile { width: 26px; height: 26px; }
+  nav .group { padding: 4px 12px 1px !important; }
+  nav .side-foot .side-keys { margin-top: 2px; }
 }
 @media (max-height: 640px) {
   .page-head p { display: none; }
