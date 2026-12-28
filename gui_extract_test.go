@@ -12,6 +12,7 @@ import (
 	"github.com/DeLFuS77/NXPress/internal/testkit"
 
 	"github.com/dtrunk90/switch-library-manager-web/settings"
+	"github.com/dtrunk90/switch-library-manager-web/switchfs"
 	"github.com/dtrunk90/switch-library-manager-web/switchfs/optimize"
 )
 
@@ -54,8 +55,8 @@ func TestRequestOfExtract(t *testing.T) {
 	}
 }
 
-// The room Extract needs: the files of the game, its RomFS once more with an update, and the NSP
-// an NSZ, XCI or XCZ is read through, one game at a time.
+// The room Extract needs: the files of the game, its RomFS once more with an update, and what
+// is decompressed of an NSZ or XCZ to read it, one game at a time.
 func TestSpaceOfExtract(t *testing.T) {
 	testkit.Isolate(t)
 	folder := t.TempDir()
@@ -81,6 +82,21 @@ func TestSpaceOfExtract(t *testing.T) {
 	}
 	if got, want := need(Request{Files: []string{dlc, update, base}}), 2*size(base)+size(update)+size(dlc); got != want {
 		t.Errorf("with its update and its DLC: %d, want %d", got, want)
+	}
+	// a game card is read where it is; what an XCZ holds is written beside the new folder first
+	xci := filepath.Join(folder, "game.xci")
+	if err := switchfs.ConvertNspToXci(context.Background(), base, xci, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := need(Request{Files: []string{xci}}), size(xci); got != want {
+		t.Errorf("a game card: %d, want %d", got, want)
+	}
+	xcz := filepath.Join(folder, "game.xcz")
+	if _, err := switchfs.CompressGame(context.Background(), xci, xcz, switchfs.CompressOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if got, least := need(Request{Files: []string{xcz}}), 2*size(base); got < least {
+		t.Errorf("an XCZ: %d, want %d at least", got, least)
 	}
 	// the originals stay, whatever was chosen for the other sections
 	if got, want := need(Request{Files: []string{base}, RemoveSource: true}), size(base); got != want {

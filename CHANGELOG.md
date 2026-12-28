@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Improvements
+
+- Extract, a NUP, a .nx and an NSP optimized for install read an XCI without writing a copy of the game first, so they take less time and free space. An XCZ writes one copy less (#189)
+
 ## 1.7.46
 
 ### New
