@@ -410,7 +410,7 @@ function refreshHelp() {
 function skippable(row) {
   const run = state.lastRun;
   if (!state.busy || !run || row.run !== run.started || !["work", "waiting"].includes(row.status)) return false;
-  return !["pack", "measure"].includes(run.mode) && !(["compress", "recompress"].includes(run.mode) && run.request.optimize);
+  return !["pack", "extract", "measure"].includes(run.mode) && !(["compress", "recompress"].includes(run.mode) && run.request.optimize);
 }
 function showRowMenu(row, remove, x, y) {
   hidePop();

@@ -289,6 +289,18 @@
       </div>
     </section>
 
+    <!-- Extract: a folder per game with the files of the game, its update and its DLC -->
+    <section class="block" data-for="extract">
+      <h2 id="extract-template-title" data-t="extractTemplate"></h2>
+      <textarea id="extract-template" class="template" rows="1" spellcheck="false" aria-labelledby="extract-template-title"></textarea>
+      <div class="template-row"><button id="extract-template-reset" class="quiet" data-t="templateReset"></button></div>
+      <details class="fields-more"><summary data-t="fieldsShow"></summary><table class="fields"></table></details>
+      <p class="hint" data-t="fieldsNote"></p>
+      <h2 class="pack-plan-title" data-t="extractPlan"></h2>
+      <p class="hint always" id="extract-plan-empty" data-t="extractPlanEmpty"></p>
+      <ul class="pack-plan" id="extract-plan"></ul>
+    </section>
+
     <!-- the format for emulators the dump folders, NUP and .nx files of the list are made into,
          only when the list holds one of them; with NUP, the files over 256 MiB as they are, for
          Eglantine and Lichii, unless the box is cleared -->
@@ -305,14 +317,15 @@
       </div>
     </section>
 
-    <section class="block" data-for="compress decompress recompress trim convert split pack fat32">
+    <section class="block" data-for="compress decompress recompress trim convert split extract pack fat32">
       <h2 data-t="result"></h2>
-      <div class="field" id="output-field" data-for="compress decompress recompress trim convert split fat32 pack">
+      <div class="field" id="output-field" data-for="compress decompress recompress trim convert split extract fat32 pack">
         <div class="label" data-t="output"></div>
         <div class="path"><span id="output"></span><button id="choose-output" data-t="choose"></button><button id="reset-output" class="quiet icon" data-t-label="nextTo">✕</button></div>
       </div>
-      <label class="check"><input id="overwrite" type="checkbox"><span data-t="overwrite"></span></label>
-      <p class="hint" data-t="overwriteHint"></p>
+      <!-- Extract never writes into a folder there already, and keeps the originals -->
+      <label class="check" data-for="compress decompress recompress trim convert split pack fat32"><input id="overwrite" type="checkbox"><span data-t="overwrite"></span></label>
+      <p class="hint" data-for="compress decompress recompress trim convert split pack fat32" data-t="overwriteHint"></p>
       <!-- what the box says follows Settings › General: to the recycle bin, or deleted for good -->
       <label class="check" data-for="compress decompress recompress trim convert split pack fat32"><input id="remove" type="checkbox"><span id="remove-text" data-t="remove"></span></label>
       <!-- the dump folders Combine packs go too, once their NUP is checked, only when asked (#79) -->

@@ -140,6 +140,33 @@ func TestSyntheticUpdateNacp(t *testing.T) {
 	}
 }
 
+// The DLC reads as the DLC of the game and checks as good: its data NCA by its content ID, in the
+// CNMT as data, and its bytes the same every time.
+func TestSyntheticDlc(t *testing.T) {
+	g := build(t)
+	dlc := testgame.BuildDlc(t, t.TempDir())
+	if again := testgame.BuildDlc(t, t.TempDir()); !bytes.Equal(again.Files[again.Data], dlc.Files[dlc.Data]) {
+		t.Fatal("the DLC is not the same the second time")
+	}
+	check, err := switchfs.VerifyFile(context.Background(), dlc.Path, nil)
+	if err != nil || len(check.Modified) > 0 || check.Partial {
+		t.Fatalf("%v %+v", err, check)
+	}
+	titles, err := jobs.ReadTitles(dlc.Path)
+	if err != nil || len(titles) != 1 {
+		t.Fatalf("%v %+v", err, titles)
+	}
+	title := titles[0]
+	if title.Type != "DLC" || title.Version != testgame.DlcVersion || !strings.EqualFold(title.TitleId, fmt.Sprintf("%016x", testgame.DlcID)) || title.Contents["Data"].ID+".nca" != dlc.Data {
+		t.Fatalf("%+v", title)
+	}
+	// of the same game as the others
+	game, err := switchfs.GameTitleID(title.TitleId, title.Type)
+	if err != nil || game != g.Base.TitleID {
+		t.Fatalf("the game of the DLC: %016X %v", game, err)
+	}
+}
+
 // renamed writes the NSP of a title with its program under a name that is not its content ID,
 // as a tool that rewrote its header leaves it: it is then checked by the hash trees of its
 // sections.

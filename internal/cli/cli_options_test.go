@@ -124,7 +124,7 @@ func TestCheckTellsWhatHasNoEffect(t *testing.T) {
 		"--levels -C":                     {"--levels has no effect without --estimate"},
 		"--levels --estimate":             nil,
 		"--keep-named -C":                 {"--keep-named has no effect without --rename"},
-		"--pack-name {name} -C":           {"--pack-name has no effect without --pack-games, --pack-one, --pack-nup, --pack-nx or --optimize"},
+		"--pack-name {name} -C":           {"--pack-name has no effect without --pack-games, --pack-one, --pack-nup, --pack-nx, --optimize or --extract"},
 		"--pack-name {name} --optimize":   nil,
 		"--pack-name {name} --pack-games": nil,
 		"--extra -D":                      {"--extra, --sparse and --archive have no effect without -C or --recompress"},
