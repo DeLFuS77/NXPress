@@ -269,19 +269,37 @@ async function restartUpdated() {
 // Whatever is dragged over the window, the browser of the window never takes it for itself: it
 // would open the file in a window of Edge and download it (#120). Files reach NXPress by its own
 // drop, and nothing else is dropped in it.
-function watchDrops(target, runtime, layer, busy, show) {
-  let dragging = 0;
+//
+// The browser of the window on Linux (linux) tells of files as a list of addresses, as it does of
+// a link, and not how many they are: a list dragged from outside the page is taken for files.
+function watchDrops(target, runtime, layer, busy, show, linux) {
+  let dragging = 0, own = false;
+  const isFiles = types => types.includes("Files") || (!!linux && linux() && !own && types.includes("text/uri-list"));
   const end = () => { dragging = 0; show(false); };
   const keep = event => { if (event && event.preventDefault) event.preventDefault(); };
   target.addEventListener("dragover", keep, true);
   target.addEventListener("drop", keep, true);
   target.addEventListener("dragenter", event => {
-    if (busy() || !event.dataTransfer || ![...event.dataTransfer.types].includes("Files")) return;
+    const types = event.dataTransfer ? [...event.dataTransfer.types] : [];
+    if (busy() || !isFiles(types)) return;
     dragging++;
-    show(true, event.dataTransfer.items ? event.dataTransfer.items.length : 0);
+    show(true, types.includes("Files") && event.dataTransfer.items ? event.dataTransfer.items.length : 0);
   });
   target.addEventListener("dragleave", () => { dragging = Math.max(0, dragging - 1); if (!dragging) show(false); });
   target.addEventListener("drop", end);
+  target.addEventListener("dragstart", () => { own = true; });
+  target.addEventListener("dragend", () => { own = false; });
   runtime.EventsOn("wails:file-drop", end);
   layer.addEventListener("mousemove", end);
+}
+
+// takesDrops tells whether what is dropped on the window goes to the list: not while NXPress
+// works, nor over a dialog, nor where the list does not show (Settings, the log). The layer of a
+// drop shows only then.
+const takesDrops = () => !state.busy && !document.querySelector("dialog[open]") && $("drop").offsetParent !== null;
+
+// takeDrops takes the files dropped on the window (take) wherever they fall, as the layer says:
+// by the time they come it is gone, and below it there may be the menu or the settings.
+function takeDrops(runtime, takes, take) {
+  runtime.OnFileDrop((x, y, paths) => { if (takes()) take(paths); }, false);
 }
