@@ -76,6 +76,45 @@ func TestPackEmuWithAnEmptyDlc(t *testing.T) {
 	})
 }
 
+// A game card is read where it is: it is closed by the time --rm-source deletes it, and an XCZ
+// leaves nothing of what was decompressed of it.
+func TestPackEmuDeletesTheCards(t *testing.T) {
+	needsCgo(t)
+	for _, extension := range []string{".xci", ".xcz"} {
+		t.Run(extension, func(t *testing.T) {
+			game, _ := madeUpGame(t, t.TempDir())
+			folder, output := t.TempDir(), t.TempDir()
+			o := Options{PackEmu: true, RmSource: true, Output: output}
+			for _, nsp := range []string{game.Base.Path, game.Update.Path} {
+				card := filepath.Join(folder, strings.TrimSuffix(filepath.Base(nsp), ".nsp")+".xci")
+				if err := switchfs.ConvertNspToXci(t.Context(), nsp, card, nil); err != nil {
+					t.Fatal(err)
+				}
+				if extension == ".xcz" {
+					if _, err := switchfs.CompressGame(t.Context(), card, switchfs.CompressedPath(card), switchfs.CompressOptions{}); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.Remove(card); err != nil {
+						t.Fatal(err)
+					}
+					card = switchfs.CompressedPath(card)
+				}
+				o.Files = append(o.Files, card)
+			}
+			out := &testkit.Results{}
+			if failed := RunJobs(t.Context(), o, out); failed != 0 {
+				t.Fatalf("%d failed: %v", failed, out.Results)
+			}
+			if _, check, err := nup.Verify(t.Context(), out.Results[o.Files[0]].Output(), 1, 1, nil); err != nil || len(check.Damaged) > 0 {
+				t.Fatalf("the NUP: %v %v", check.Damaged, err)
+			}
+			if left, made := testkit.List(folder), testkit.List(output); len(left) != 0 || len(made) != 1 {
+				t.Errorf("left %v, made %v", left, made)
+			}
+		})
+	}
+}
+
 func TestPackEmuOptions(t *testing.T) {
 	o, err := ParseOptions([]string{"--pack-nup", "games"})
 	if err != nil || !o.PackEmu || o.PackNx || o.Action() != "pack" {
