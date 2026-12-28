@@ -9,6 +9,9 @@
 //
 // It is written from the formats only, with the standard library: it uses none of the code it
 // is there to test, which reads what it writes.
+//
+// BuildDlc adds a DLC of the game: a data NCA with a RomFS and a meta NCA, under a rights ID and a
+// ticket as the DLC of the eShop are.
 package testgame
 
 import (
@@ -30,8 +33,10 @@ import (
 const (
 	TitleID       = 0x0100000000AB0000
 	UpdateID      = TitleID | 0x800
+	DlcID         = TitleID + 0x1001
 	BaseVersion   = 0
 	UpdateVersion = 65536
+	DlcVersion    = 131072
 
 	// the key generations of the game (key area) and of its update (title key)
 	BaseGeneration   = 0
@@ -88,8 +93,9 @@ type Title struct {
 	Files map[string][]byte
 	Order []string
 	// the names of the program, the control and the meta NCA in it, and the rights ID of the
-	// title key ("" for none)
+	// title key ("" for none); a DLC has its data NCA in Data, and no program or control
 	Program, Control, Meta string
+	Data                   string
 	Rights                 string
 	// the ExeFS and the RomFS of the program as the game reads them: their files by path ("main",
 	// "data/stage1.bin"), and the RomFS whole (the one of the update read over the game's)
@@ -149,7 +155,7 @@ func Build(t testing.TB, folder string) *Game {
 	baseControl, _ := b.nca(ncaSpec{contentType: 2, titleID: TitleID, generation: BaseGeneration, first: 0xC00, sections: []ncaSection{
 		b.romfsSection(buildRomfs([]romfsFile{{"control.nacp", nacp(base.Name, "1.0.0")}})),
 	}})
-	b.title(t, base, filepath.Join(folder, "game.nsp"), 0x80, appExtended(), baseProgram, baseControl, BaseGeneration, nil)
+	b.title(t, base, filepath.Join(folder, "game.nsp"), 0x80, appExtended(), []content{{baseProgram, 1}, {baseControl, 3}}, BaseGeneration, nil)
 	base.RomfsDataAt = b.programAt + int64(baseStarts[1]) + int64(baseIvfc.offsets[len(baseIvfc.offsets)-1])
 
 	// the update: a rights ID and a ticket, its RomFS a patch over the game's
@@ -167,9 +173,33 @@ func Build(t testing.TB, folder string) *Game {
 	updateControl, _ := b.nca(ncaSpec{contentType: 2, titleID: TitleID, generation: UpdateGeneration, rights: rights, titleKey: titleKey, first: 0xC00, sections: []ncaSection{
 		b.romfsSection(buildRomfs([]romfsFile{{"control.nacp", nacp(update.Name, "1.1.0")}})),
 	}})
-	b.title(t, update, filepath.Join(folder, "update.nsp"), 0x81, patchExtended(), updateProgram, updateControl, UpdateGeneration, &ticketOf{rights: rights, titleKey: titleKey})
+	b.title(t, update, filepath.Join(folder, "update.nsp"), 0x81, patchExtended(), []content{{updateProgram, 1}, {updateControl, 3}}, UpdateGeneration, &ticketOf{rights: rights, titleKey: titleKey})
 	g.Base, g.Update = base, update
 	return g
+}
+
+// BuildDlc writes a DLC of the synthetic game (dlc.nsp) into folder, under the keys of Build: the
+// data NCA of a RomFS and its meta NCA, no program and no control. The same bytes every time, and
+// the ones of Build stay as they are.
+func BuildDlc(t testing.TB, folder string) *Title {
+	t.Helper()
+	b := &builder{keys: NewKeys(), r: rand.New(rand.NewPCG(0x646c63, 3))}
+	files := []romfsFile{
+		{"data/stage4.bin", words(b.r, 0x6000)},
+		{"readme.txt", []byte("made up")},
+	}
+	romfs := buildRomfs(files)
+	titleKey := make([]byte, 16)
+	fill(b.r, titleKey)
+	rights := make([]byte, 16)
+	binary.BigEndian.PutUint64(rights, DlcID)
+	rights[15] = UpdateGeneration + 1
+	dlc := &Title{TitleID: DlcID, Version: DlcVersion, Romfs: filesOf(files), RomfsImage: romfs, Rights: hex.EncodeToString(rights)}
+	data, _ := b.nca(ncaSpec{contentType: 5, titleID: DlcID, generation: UpdateGeneration, rights: rights, titleKey: titleKey, first: 0x4000, sections: []ncaSection{
+		b.romfsSection(romfs),
+	}})
+	b.title(t, dlc, filepath.Join(folder, "dlc.nsp"), 0x82, dlcExtended(), []content{{data, 2}}, UpdateGeneration, &ticketOf{rights: rights, titleKey: titleKey})
+	return dlc
 }
 
 // WriteNsp writes an NSP of files, by name, in the order given.
@@ -205,7 +235,7 @@ func Flip(t testing.TB, path string, offset int64) {
 type builder struct {
 	keys *Keys
 	r    *rand.Rand
-	// where the program NCA of the last title written is in its NSP
+	// where the first content of the last title written, its program, is in its NSP
 	programAt int64
 }
 
@@ -213,15 +243,19 @@ type ticketOf struct {
 	rights, titleKey []byte
 }
 
-// title writes the NSP of a title: its program, control and meta NCAs, and its ticket and
-// certificate when it has a rights ID.
-func (b *builder) title(t testing.TB, title *Title, path string, metaType byte, extended []byte, program, control []byte, generation int, tik *ticketOf) {
+// content is an NCA of a title and its type in the CNMT: 1 its program, 2 its data (the one of a
+// DLC), 3 its control data.
+type content struct {
+	nca []byte
+	typ byte
+}
+
+// title writes the NSP of a title: its contents, its meta NCA, and its ticket and certificate when
+// it has a rights ID.
+func (b *builder) title(t testing.TB, title *Title, path string, metaType byte, extended []byte, contents []content, generation int, tik *ticketOf) {
 	t.Helper()
 	records := []byte{}
-	for _, c := range []struct {
-		nca []byte
-		typ byte
-	}{{program, 1}, {control, 3}} {
+	for _, c := range contents {
 		records = append(records, contentRecord(c.nca, c.typ)...)
 	}
 	cnmt := make([]byte, 0x20)
@@ -229,22 +263,33 @@ func (b *builder) title(t testing.TB, title *Title, path string, metaType byte, 
 	binary.LittleEndian.PutUint32(cnmt[8:], title.Version)
 	cnmt[0xC] = metaType
 	binary.LittleEndian.PutUint16(cnmt[0xE:], uint16(len(extended)))
-	binary.LittleEndian.PutUint16(cnmt[0x10:], 2)
+	binary.LittleEndian.PutUint16(cnmt[0x10:], uint16(len(contents)))
 	cnmt = append(cnmt, extended...)
 	cnmt = append(cnmt, records...)
 	cnmt = append(cnmt, make([]byte, 0x20)...) // the digest
-	kind := "Application"
-	if metaType == 0x81 {
-		kind = "Patch"
-	}
+	kind := map[byte]string{0x80: "Application", 0x81: "Patch", 0x82: "AddOnContent"}[metaType]
 	pfs := pfs0([]string{fmt.Sprintf("%s_%016x.cnmt", kind, title.TitleID)}, [][]byte{cnmt})
 	section, info := hashedSection(pfs, 0x1000)
 	meta, _ := b.nca(ncaSpec{contentType: 1, titleID: title.TitleID, generation: generation, first: 0xC00, sections: []ncaSection{
 		{fsType: 1, hashType: 2, encType: 3, info: info, data: section},
 	}})
-	title.Program, title.Control, title.Meta = contentName(program, ".nca"), contentName(control, ".nca"), contentName(meta, ".cnmt.nca")
-	title.Files = map[string][]byte{title.Program: program, title.Control: control, title.Meta: meta}
-	title.Order = []string{title.Program, title.Control, title.Meta}
+	title.Files = map[string][]byte{}
+	for _, c := range contents {
+		name := contentName(c.nca, ".nca")
+		switch c.typ {
+		case 1:
+			title.Program = name
+		case 2:
+			title.Data = name
+		case 3:
+			title.Control = name
+		}
+		title.Files[name] = c.nca
+		title.Order = append(title.Order, name)
+	}
+	title.Meta = contentName(meta, ".cnmt.nca")
+	title.Files[title.Meta] = meta
+	title.Order = append(title.Order, title.Meta)
 	if tik != nil {
 		name := hex.EncodeToString(tik.rights)
 		title.Files[name+".tik"] = b.ticket(tik.rights, tik.titleKey, generation)
@@ -256,8 +301,8 @@ func (b *builder) title(t testing.TB, title *Title, path string, metaType byte, 
 		payloads = append(payloads, title.Files[name])
 	}
 	nsp := pfs0(title.Order, payloads)
-	b.programAt = int64(len(nsp) - len(program) - len(control) - len(meta))
-	for _, p := range payloads[3:] {
+	b.programAt = int64(len(nsp))
+	for _, p := range payloads {
 		b.programAt -= int64(len(p))
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -292,6 +337,14 @@ func appExtended() []byte {
 // patchExtended is the extended header of a Patch: its game, the firmware it needs, no
 // extended data.
 func patchExtended() []byte {
+	e := make([]byte, 0x18)
+	binary.LittleEndian.PutUint64(e, TitleID)
+	return e
+}
+
+// dlcExtended is the extended header of an AddOnContent: its game, the version of it it needs, and
+// what it had from firmware 15 on (its accessibilities and its data patch, none).
+func dlcExtended() []byte {
 	e := make([]byte, 0x18)
 	binary.LittleEndian.PutUint64(e, TitleID)
 	return e
