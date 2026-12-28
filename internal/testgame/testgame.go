@@ -183,11 +183,26 @@ func Build(t testing.TB, folder string) *Game {
 // the ones of Build stay as they are.
 func BuildDlc(t testing.TB, folder string) *Title {
 	t.Helper()
-	b := &builder{keys: NewKeys(), r: rand.New(rand.NewPCG(0x646c63, 3))}
-	files := []romfsFile{
+	b := dlcBuilder()
+	return b.dlc(t, folder, []romfsFile{
 		{"data/stage4.bin", words(b.r, 0x6000)},
 		{"readme.txt", []byte("made up")},
-	}
+	})
+}
+
+// BuildEmptyDlc writes the DLC of BuildDlc with a RomFS that holds no file, as the DLC that only
+// unlock something of their game have it.
+func BuildEmptyDlc(t testing.TB, folder string) *Title {
+	t.Helper()
+	return dlcBuilder().dlc(t, folder, nil)
+}
+
+func dlcBuilder() *builder {
+	return &builder{keys: NewKeys(), r: rand.New(rand.NewPCG(0x646c63, 3))}
+}
+
+func (b *builder) dlc(t testing.TB, folder string, files []romfsFile) *Title {
+	t.Helper()
 	romfs := buildRomfs(files)
 	titleKey := make([]byte, 16)
 	fill(b.r, titleKey)

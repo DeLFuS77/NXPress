@@ -355,8 +355,30 @@ func (s *stopAt) Progress(path string, step string) func(int64, int64) {
 	}
 }
 
-// A game that trips its reader, as one with a DLC whose RomFS holds no files, fails with what to do
-// and not the whole program, and leaves nothing behind.
+// A DLC whose RomFS holds no files, which only unlocks something of its game, has no folder: the
+// info.txt tells it, and the rest of the game is extracted as always.
+func TestExtractWithAnEmptyDlc(t *testing.T) {
+	needsCgo(t)
+	folder := t.TempDir()
+	game, _ := madeUpGame(t, folder)
+	dlc := testgame.BuildEmptyDlc(t, folder)
+	out := &testkit.Results{}
+	to := t.TempDir()
+	if failed := RunJobs(context.Background(), Options{Extract: true, Files: []string{game.Base.Path, game.Update.Path, dlc.Path}, Output: to}, out); failed != 0 {
+		t.Fatalf("%d failed: %v", failed, out.Results)
+	}
+	got := tree(t, filepath.Join(to, extractedName))
+	info := string(got["info.txt"])
+	delete(got, "info.txt")
+	sameTree(t, got, expected(game, nil))
+	_, told, _ := strings.Cut(info, "[dlc 0100000000AB1001]\n")
+	told, _, _ = strings.Cut(told, "\n\n")
+	if !strings.Contains(told, "version = 131072\n") || !strings.Contains(told, "files = 0\n") || strings.Contains(told, "folder") {
+		t.Errorf("info.txt tells the DLC so:\n%s", info)
+	}
+}
+
+// A game that trips its reader fails and not the whole program, and leaves nothing behind.
 func TestExtractWhenTheReaderTrips(t *testing.T) {
 	needsCgo(t)
 	folder := t.TempDir()
@@ -367,10 +389,8 @@ func TestExtractWhenTheReaderTrips(t *testing.T) {
 	openGame = func(context.Context, []string, string, func(string, int64, int64)) (*optimize.NupGame, error) {
 		panic("made up")
 	}
-	for want, files := range map[string][]string{
-		"one of them may hold no files. Extract it without them": {game.Base.Path, dlc.Path},
-		"the game could not be read: made up":                    {game.Base.Path, game.Update.Path},
-	} {
+	want := "the game could not be read: made up"
+	for _, files := range [][]string{{game.Base.Path, dlc.Path}, {game.Base.Path, game.Update.Path}} {
 		out := &testkit.Results{}
 		if failed := RunJobs(context.Background(), Options{Extract: true, Files: files}, out); failed != 2 {
 			t.Fatalf("%d failed: %v", failed, out.Results)

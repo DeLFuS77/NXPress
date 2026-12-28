@@ -106,16 +106,10 @@ func extractGame(ctx context.Context, o Options, files []string, next string, ou
 		return "", "", err
 	}
 	defer os.RemoveAll(work)
-	// a game that trips its reader fails alone, and the rest of the work goes on: a malformed one,
-	// or one with a DLC whose RomFS holds no file
+	// a malformed game that trips its reader fails alone, and the rest of the work goes on
 	defer func() {
 		if r := recover(); r != nil {
 			output, note, err = "", "", fmt.Errorf("the game could not be read: %v", r)
-			for _, title := range titles {
-				if title.Type == "DLC" {
-					err = errors.New("the game could not be read with its DLC: one of them may hold no files. Extract it without them")
-				}
-			}
 		}
 	}()
 	game, err := openGame(ctx, files, work, stepProgress(out, files[0]))

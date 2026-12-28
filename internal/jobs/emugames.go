@@ -103,7 +103,7 @@ func EmuContents(files []string) (update int, dlcs int, titles int) {
 // emuGame makes the NUP or .nx of the files of one game and tells each of them: the first one
 // with the new file, the others made into it.
 func emuGame(ctx context.Context, o Options, files []string, next string, out Output) int {
-	name, note, err := packEmu(ctx, o, files, next, out)
+	name, note, kept, err := packEmu(ctx, o, files, next, out)
 	err = shown(err)
 	if IsSkipped(err) {
 		for _, file := range files {
@@ -123,6 +123,10 @@ func emuGame(ctx context.Context, o Options, files []string, next string, out Ou
 		output, told, end := "", "made into "+filepath.Base(name), error(nil)
 		if i == 0 {
 			output, told, end = name, note, err
+		}
+		if kept != "" {
+			out.Done(file, output, joinNotes(told, kept), shown(end))
+			continue
 		}
 		_, told, removeErr := removeSource(o, file, switchfs.FileCheck{}, name, told)
 		if removeErr != nil {
@@ -173,9 +177,11 @@ func stepProgress(out Output, path string) func(step string, done int64, total i
 	}
 }
 
-func packEmu(ctx context.Context, o Options, files []string, next string, out Output) (string, string, error) {
+// packEmu makes the NUP or .nx of the files of a game. It gives the new file, its note and, when
+// --rm-source must not take the files of the game away, the note that says why.
+func packEmu(ctx context.Context, o Options, files []string, next string, out Output) (name string, note string, kept string, err error) {
 	if !optimize.Built {
-		return "", "", errors.New("this build of NXPress cannot read a game for a NUP: it needs the C++ code built in (cgo)")
+		return "", "", "", errors.New("this build of NXPress cannot read a game for a NUP: it needs the C++ code built in (cgo)")
 	}
 	extension := ".nup"
 	if o.PackNx {
@@ -185,27 +191,27 @@ func packEmu(ctx context.Context, o Options, files []string, next string, out Ou
 	if template == "" || template == DefaultPackTemplate {
 		template = emuTemplate
 	}
-	name, err := packName(o, files, template, extension, 0, next)
+	name, err = packName(o, files, template, extension, 0, next)
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
 	if err := free(o, name); err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
 	changed, err := changedByTool(ctx, o, files, out)
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
 	// the NUP is written in a hidden folder of its own beside the new file, then given its name
 	// (or made into the .nx)
 	work := filepath.Join(filepath.Dir(name), fmt.Sprintf(".nxpress-nup-%d", time.Now().UnixNano()))
 	if err := os.MkdirAll(work, 0o755); err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
 	defer os.RemoveAll(work)
 	game, err := optimize.OpenNupGame(ctx, files, work, stepProgress(out, files[0]))
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
 	defer game.Close()
 	level := nupLevel
@@ -217,35 +223,43 @@ func packEmu(ctx context.Context, o Options, files []string, next string, out Ou
 	if len(game.Packages) > 1 && game.Packages[1].Source.Kind == nup.KindUpdate {
 		contents = append(contents, fmt.Sprintf("its update v%d", game.Version))
 	}
-	if game.Dlcs > 0 {
-		contents = append(contents, count(game.Dlcs, "DLC", "DLC"))
+	// a NUP lists a DLC without files, a .nx has no place for it: the files of the game stay then
+	empty := 0
+	if o.PackNx {
+		empty = emptyDlcs(game.Packages)
+	}
+	if held := game.Dlcs - empty; held > 0 {
+		contents = append(contents, count(held, "DLC", "DLC"))
 	}
 	var notes, tail []string
+	if empty > 0 && o.RmSource {
+		kept = "the original is kept: the .nx lacks a DLC of the game"
+	}
 	modules := 0
 	if o.PackNx {
 		// a .nx is written of the files of the game as they are read, not of a NUP unpacked into
 		// a folder: the code is checked as the check of a NUP reads it
 		code, err := nup.CheckPackedCode(ctx, game.Packages)
 		if err != nil {
-			return "", "", err
+			return "", "", "", err
 		}
 		if len(code.Damaged) > 0 {
 			d := code.Damaged[0]
-			return "", "", fmt.Errorf("the code of the game is damaged: %s %s: %s", d.Package, d.Path, d.Reason)
+			return "", "", "", fmt.Errorf("the code of the game is damaged: %s %s: %s", d.Package, d.Path, d.Reason)
 		}
 		modules = code.Modules
 		made, err := nxpack.FromPackages(game.Packages)
 		if err != nil {
-			return "", "", err
+			return "", "", "", err
 		}
 		written := temporary(name)
 		if _, err := os.Lstat(written); err == nil {
-			return "", "", fmt.Errorf("%s, left by a work that stopped, is in the way: remove it first", written)
+			return "", "", "", fmt.Errorf("%s, left by a work that stopped, is in the way: remove it first", written)
 		}
 		defer os.Remove(written)
 		result, err := nxpack.Write(ctx, written, []nxpack.Game{made}, nxpack.Options{Level: level, Workers: workers}, out.Progress(files[0], "Packaging"))
 		if err != nil {
-			return "", "", err
+			return "", "", "", err
 		}
 		data, err := switchfs.OpenNxData(written)
 		if err == nil {
@@ -253,12 +267,12 @@ func packEmu(ctx context.Context, o Options, files []string, next string, out Ou
 			data.Close()
 		}
 		if err != nil {
-			return "", "", fmt.Errorf("the new .nx cannot be read back: %w", err)
+			return "", "", "", fmt.Errorf("the new .nx cannot be read back: %w", err)
 		}
 		notes = append(notes, fmt.Sprintf("%s: %s in %s, %s → %s, checked whole", strings.Join(contents, ", "),
 			count(result.Files, "file", "files"), count(len(made.Versions), "version", "versions"), size(result.Size), size(result.FileSize)))
 		if err := finish(o, written, name); err != nil {
-			return "", "", err
+			return "", "", "", err
 		}
 	} else {
 		written := filepath.Join(work, strings.TrimSuffix(filepath.Base(name), extension)+".nup")
@@ -268,21 +282,21 @@ func packEmu(ctx context.Context, o Options, files []string, next string, out Ou
 		}
 		result, err := nup.PackFiles(ctx, game.Packages, filepath.Base(files[0]), written, packing, out.Progress(files[0], "Packaging"))
 		if err != nil {
-			return "", "", err
+			return "", "", "", err
 		}
 		container, check, err := nup.Verify(ctx, written, workers, nupReaders(written, workers), out.Progress(files[0], "Verifying"))
 		if err != nil {
-			return "", "", fmt.Errorf("the new NUP cannot be read back: %w", err)
+			return "", "", "", fmt.Errorf("the new NUP cannot be read back: %w", err)
 		}
 		if len(check.Damaged) > 0 {
-			return "", "", fmt.Errorf("the new NUP does not read back whole: %d files are not what was packed", len(check.Damaged))
+			return "", "", "", fmt.Errorf("the new NUP does not read back whole: %d files are not what was packed", len(check.Damaged))
 		}
 		modules = check.Modules
 		notes = append(notes, fmt.Sprintf("%s: %s in %s, %s → %s, every file checked by its SHA-256", strings.Join(contents, ", "),
 			count(result.Files, "file", "files"), count(len(result.Packages), "title", "titles"), size(result.Size), size(result.FileSize)))
 		tail = []string{emulatorsNote(container), nx2flowNote(len(container.Packages))}
 		if err := finish(o, written, name); err != nil {
-			return "", "", err
+			return "", "", "", err
 		}
 	}
 	if game.Sparse {
@@ -291,12 +305,26 @@ func packEmu(ctx context.Context, o Options, files []string, next string, out Ou
 	if game.OlderUpdates > 0 {
 		notes = append(notes, count(game.OlderUpdates, "older update", "older updates")+" left out: a NUP plays the newest")
 	}
+	if empty > 0 {
+		notes = append(notes, count(empty, "DLC", "DLC")+" without files left out: a .nx holds only files")
+	}
 	if modules > 0 {
 		notes = append(notes, modulesNote(modules))
 	}
 	notes = append(notes, tail...)
 	if changed > 0 {
-		return name, "", modified(joinNotes(append(notes, fmt.Sprintf("%d NCA changed by a tool: the %s holds the game as the tool left it", changed, strings.TrimPrefix(extension, ".")))...))
+		return name, "", kept, modified(joinNotes(append(notes, fmt.Sprintf("%d NCA changed by a tool: the %s holds the game as the tool left it", changed, strings.TrimPrefix(extension, ".")))...))
 	}
-	return name, joinNotes(notes...), nil
+	return name, joinNotes(notes...), kept, nil
+}
+
+// emptyDlcs tells how many DLC of a game hold no file, as the ones that only unlock something of it.
+func emptyDlcs(packages []nup.PackedPackage) int {
+	empty := 0
+	for _, pkg := range packages {
+		if pkg.Source.Kind == nup.KindAddon && len(pkg.Files) == 0 {
+			empty++
+		}
+	}
+	return empty
 }
