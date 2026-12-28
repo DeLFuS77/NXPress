@@ -55,6 +55,8 @@ var Takes = map[string][]string{
 	"optimize": {".nsp", ".nsz", ".xci", ".xcz"},
 	// Rebuild: any package, on its own
 	"rebuild": {".nsp", ".nsz", ".xci", ".xcz"},
+	// Extract: the files of a game in a folder, by game
+	"extract": {".nsp", ".nsz", ".xci", ".xcz"},
 }
 
 // checksOutput tells, by action, whether the new file it gives is checked as a game (every NCA
@@ -80,6 +82,7 @@ var checksOutput = map[string]bool{
 	"tonx":       true,
 	"optimize":   true,
 	"rebuild":    true,
+	"extract":    false,
 }
 
 // RunJobs does the action on every file, several at once with -m, and gives how many failed.
@@ -123,6 +126,9 @@ func RunJobs(ctx context.Context, o Options, out Output) int {
 			o.Threads = switchfs.LimitThreads(strconv.Itoa(o.Level), o.TotalThreads, 1)
 		}
 		return OptimizeGames(ctx, o, out)
+	}
+	if action == "extract" {
+		return ExtractGames(ctx, o, out)
 	}
 	if action == "pack" && o.PackEmu {
 		return failedDumps + PackEmuGames(ctx, o, out)

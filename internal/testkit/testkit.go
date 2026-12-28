@@ -419,6 +419,12 @@ type outcome struct {
 	Err    error
 }
 
+// Output is the new file a file gave, "" for none.
+func (o outcome) Output() string { return o.output }
+
+// Note is what was told of a file done.
+func (o outcome) Note() string { return o.note }
+
 func (r *Results) Done(path string, output string, note string, err error) {
 	r.mutex.Lock()
 	defer r.mutex.Unlock()

@@ -60,6 +60,9 @@ type Options struct {
 	// --rebuild: each package given written again as a clean NSP (an NSZ with -C), its data as it
 	// is, see internal/optimize and docs/rebuild.md
 	Rebuild bool
+	// --extract: the ExeFS and the RomFS of each game given, of its newest update and of its DLC
+	// in a folder of its own
+	Extract bool
 	// --nup: each dump folder given (base, updates and dlc, as OunceCake writes them) packed into
 	// a NUP, next to it or in -o
 	Nup bool
@@ -199,7 +202,7 @@ var optionNames = []optionName{
 	{"--convert", 0, false, false}, {"--to-xci", 0, false, false}, {"--recompress", 0, false, false}, {"--trim", 0, false, false},
 	{"--fat32", 0, false, false}, {"--rename", 0, true, false}, {"--keep-named", 0, false, false},
 	{"--split", 0, false, false}, {"--pack", 0, true, false}, {"--pack-games", 0, false, false},
-	{"--pack-one", 0, false, false}, {"--pack-nup", 0, false, false}, {"--pack-nx", 0, false, false}, {"--optimize", 0, false, false}, {"--rebuild", 0, false, false}, {"--pack-name", 0, true, false}, {"--nup", 0, false, false}, {"--to-nx", 0, false, false}, {"--fix-nup-meta", 0, false, false},
+	{"--pack-one", 0, false, false}, {"--pack-nup", 0, false, false}, {"--pack-nx", 0, false, false}, {"--optimize", 0, false, false}, {"--rebuild", 0, false, false}, {"--extract", 0, false, false}, {"--pack-name", 0, true, false}, {"--nup", 0, false, false}, {"--to-nx", 0, false, false}, {"--fix-nup-meta", 0, false, false},
 	{"--fix-nup-icon", 0, false, false}, {"--nup-icon", 0, true, false}, {"--no-nup-icon", 0, false, false},
 	// the ones of nsz that NXPress accepts and has no use for
 	{"--long", 'L', false, true}, {"--keep", 'K', false, true}, {"--fix-padding", 'F', false, true},
@@ -426,6 +429,8 @@ func (o *Options) flag(option optionName) {
 		o.Optimize = true
 	case "--rebuild":
 		o.Rebuild = true
+	case "--extract":
+		o.Extract = true
 	case "--nup":
 		o.Nup = true
 	case "--to-nx":
@@ -555,17 +560,21 @@ func (o *Options) Check() error {
 	}
 	actions := 0
 	// -C with --optimize or --rebuild makes its files NSZ: one action
-	for _, on := range []bool{o.Compress && !o.Optimize && !o.Rebuild, o.Optimize, o.Rebuild, o.Decompress, o.Convert, o.Recompress, o.Trim, o.Estimate, o.Measure, o.Fat32, o.Template != "", o.Split, o.Pack != "", o.PackGames, o.PackOne, o.PackEmu, o.Info, o.Nup, o.ToNx, o.FixNupMeta, o.FixNupIcon} {
+	for _, on := range []bool{o.Compress && !o.Optimize && !o.Rebuild, o.Optimize, o.Rebuild, o.Extract, o.Decompress, o.Convert, o.Recompress, o.Trim, o.Estimate, o.Measure, o.Fat32, o.Template != "", o.Split, o.Pack != "", o.PackGames, o.PackOne, o.PackEmu, o.Info, o.Nup, o.ToNx, o.FixNupMeta, o.FixNupIcon} {
 		if on {
 			actions++
 		}
 	}
 	if actions > 1 {
-		return errors.New("choose one of -C, -D, -i, --convert, --recompress, --trim, --estimate, --measure, --fat32, --rename, --split, --pack, --pack-one, --pack-games, --pack-nup, --pack-nx, --optimize, --rebuild, --nup, --to-nx, --fix-nup-meta and --fix-nup-icon")
+		return errors.New("choose one of -C, -D, -i, --convert, --recompress, --trim, --estimate, --measure, --fat32, --rename, --split, --pack, --pack-one, --pack-games, --pack-nup, --pack-nx, --optimize, --rebuild, --extract, --nup, --to-nx, --fix-nup-meta and --fix-nup-icon")
 	}
 	// a watch would look for new files a pack does not take, without end
-	if o.Watch && (o.Pack != "" || o.PackGames || o.PackOne || o.PackEmu || o.Nup || o.ToNx || o.Optimize) {
-		return errors.New("--watch does not go with --pack, --pack-one, --pack-games, --pack-nup, --pack-nx, --optimize, --nup or --to-nx: a pack is made of the files given at once")
+	if o.Watch && (o.Pack != "" || o.PackGames || o.PackOne || o.PackEmu || o.Nup || o.ToNx || o.Optimize || o.Extract) {
+		return errors.New("--watch does not go with --pack, --pack-one, --pack-games, --pack-nup, --pack-nx, --optimize, --extract, --nup or --to-nx: they take the files given at once")
+	}
+	// the files of a game do not make its NSP or XCI again
+	if o.Extract && o.RmSource {
+		return errors.New("--rm-source does not go with --extract: the folder of a game does not make its NSP or XCI again")
 	}
 	// the originals are what a game is optimized again from, with a newer update
 	if o.Optimize && o.RmSource {
@@ -604,8 +613,8 @@ func (o *Options) Check() error {
 	if o.KeepNamed && o.Template == "" {
 		o.Notes = append(o.Notes, "--keep-named has no effect without --rename")
 	}
-	if o.PackName != "" && !o.PackGames && !o.PackOne && !o.PackEmu && !o.Optimize {
-		o.Notes = append(o.Notes, "--pack-name has no effect without --pack-games, --pack-one, --pack-nup, --pack-nx or --optimize")
+	if o.PackName != "" && !o.PackGames && !o.PackOne && !o.PackEmu && !o.Optimize && !o.Extract {
+		o.Notes = append(o.Notes, "--pack-name has no effect without --pack-games, --pack-one, --pack-nup, --pack-nx, --optimize or --extract")
 	}
 	if o.Par2 > 0 && !recoveryActions[o.Action()] {
 		o.Notes = append(o.Notes, "--par2 has no effect without a work that writes new files")
@@ -890,6 +899,15 @@ Usage: nxpress [options] file or folder...
                       data stays as it is: no compression, no LZ4. Checked whole before it gets
                       its name. Its NCA are not signed by Nintendo, so it needs sigpatches.
                       docs/rebuild.md tells what is made right
+  --extract           the files of each game given (NSP, NSZ, XCI or XCZ) in a folder of its
+                      own, next to its files or in -o: the ExeFS and the RomFS of the game in
+                      base, the ones of its newest update in updates/<version> (its RomFS
+                      whole, not only what it changes) and the RomFS of each DLC in
+                      dlc/<title ID>/<version>/base, with an info.txt that tells the title
+                      IDs, the versions and the build IDs. Each NCA is checked by its hashes
+                      first. --nup makes a NUP of the folder again. A folder there already is
+                      left as it is. Named by --pack-name (default
+                      "{name} [{id}][v{version}]")
 
 Multi-title files (SuperNSP) compress like any other file. --long, the long distance
 mode of nsz, is the default. Its options --keep, --fix-padding, --alwaysParseCnmt,
@@ -902,6 +920,8 @@ func (o Options) Action() string {
 		return "optimize"
 	case o.Rebuild:
 		return "rebuild"
+	case o.Extract:
+		return "extract"
 	case o.Compress:
 		return "compress"
 	case o.Decompress:

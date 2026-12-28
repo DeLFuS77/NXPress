@@ -28,6 +28,16 @@ const emuTemplate = "{name} [{id}][v{version}]"
 // by the SHA-256 of its files before it gets its name; with --rm-source the files of the game go
 // only then. It gives how many files failed.
 func PackEmuGames(ctx context.Context, o Options, out Output) int {
+	return eachGame(ctx, o, "left out of the games to combine", out, func(ctx context.Context, files []string, next string) int {
+		return emuGame(ctx, o, files, next, out)
+	})
+}
+
+// eachGame puts the NSP, NSZ, XCI and XCZ files given together by game and works on each game, its
+// files with the game first and next the folder its new file goes in without -o; the files that
+// cannot be read, and the ones of the games the window leaves out (told leftOut), are told. It
+// gives how many files failed.
+func eachGame(ctx context.Context, o Options, leftOut string, out Output, work func(ctx context.Context, files []string, next string) int) int {
 	sources, missing := Inputs(o.Files, []string{".nsp", ".nsz", ".xci", ".xcz"})
 	failed := len(missing)
 	for _, path := range missing {
@@ -50,11 +60,11 @@ func PackEmuGames(ctx context.Context, o Options, out Output) int {
 		files := groups[id]
 		if o.SkipGames[fmt.Sprintf("%016X", id)] {
 			for _, file := range files {
-				out.Done(file, "", "", Skipped("left out of the games to combine"))
+				out.Done(file, "", "", Skipped(leftOut))
 			}
 			continue
 		}
-		failed += emuGame(ctx, o, files, PackFolder(files, sources, folders), out)
+		failed += work(ctx, files, PackFolder(files, sources, folders))
 	}
 	return failed
 }
