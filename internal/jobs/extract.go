@@ -100,7 +100,7 @@ func extractGame(ctx context.Context, o Options, files []string, next string, ou
 		return "", "", err
 	}
 	// the files are written in a hidden folder beside the new one, which takes its name at the end;
-	// the NSP an NSZ, XCI or XCZ is read through goes there too
+	// what is decompressed of an NSZ or XCZ to read it goes there too
 	work := filepath.Join(filepath.Dir(name), fmt.Sprintf(".nxpress-extract-%d", time.Now().UnixNano()))
 	if err := os.Mkdir(work, 0o755); err != nil {
 		return "", "", err
