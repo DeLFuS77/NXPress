@@ -1,17 +1,17 @@
 "use strict";
 
-const modes = ["compress", "decompress", "recompress", "trim", "verify", "convert", "split", "pack", "info", "fat32", "rename"];
+const modes = ["compress", "decompress", "recompress", "trim", "verify", "convert", "split", "extract", "pack", "info", "fat32", "rename"];
 // the menu, by what the modes are for
 const groups = [
   ["groupSpace", ["compress", "decompress", "recompress", "trim"]],
-  ["groupOrganize", ["pack", "split", "fat32", "convert", "rename"]],
+  ["groupOrganize", ["pack", "split", "extract", "fat32", "convert", "rename"]],
   ["groupCheck", ["verify", "info"]],
 ];
 // what each mode takes, to show it; Compress with Optimize for install takes what --optimize takes
 const takesOptimize = "NSP NSZ XCI XCZ";
 const takesShown = {
   compress: "NSP XCI", decompress: "NSZ XCZ NUP NX", recompress: "NSZ XCZ", trim: "XCI NSP/NSZ:takesUpdates", verify: "NSP NSZ XCI XCZ NUP NX :takesCode", convert: "XCI XCZ",
-  split: "NSP NSZ XCI XCZ", pack: "NSP NSZ XCI XCZ :takesDumps", info: "NSP NSZ XCI XCZ NUP NX", fat32: "NSP NSZ XCI XCZ NUP NX", rename: "NSP NSZ XCI XCZ NUP",
+  split: "NSP NSZ XCI XCZ", extract: "NSP NSZ XCI XCZ", pack: "NSP NSZ XCI XCZ :takesDumps", info: "NSP NSZ XCI XCZ NUP NX", fat32: "NSP NSZ XCI XCZ NUP NX", rename: "NSP NSZ XCI XCZ NUP",
 };
 
 // a NUP holds its game decrypted: it is read and verified without keys
@@ -45,6 +45,8 @@ const icons = {
   verify: '<path d="M12 3 4.5 6v6c0 4.3 3.2 7.7 7.5 9 4.3-1.3 7.5-4.7 7.5-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
   convert: '<path d="M4 8h13m0 0-3-3m3 3-3 3M20 16H7m0 0 3-3m-3 3 3 3"/>',
   split: '<path d="M12 3v7m0 0-6 6v5m6-11 6 6v5"/>',
+  // a folder with a file coming out
+  extract: '<path d="M8 8.5H4.5A1.5 1.5 0 0 0 3 10v8a1.5 1.5 0 0 0 1.5 1.5h15A1.5 1.5 0 0 0 21 18v-8a1.5 1.5 0 0 0-1.5-1.5H16"/><path d="M12 15V4m0 0L9 7m3-3 3 3"/>',
   pack: '<path d="m3 7 9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
   fat32: '<path d="M7 3h7l4 4v14H7z"/><path d="M10 6v3m3-3v3"/>',
@@ -84,7 +86,7 @@ function countUp(element, bytes, format, html) {
 const app = () => window.go.main.App;
 const state = {
   theme: "auto", mode: "compress", language: "en", items: [], rows: new Map(), busy: false, keys: "", output: "", dat: "",
-  setup: null, sources: [], removed: new Set(), off: {}, paused: false, starting: false, lastRun: null, shutdownAt: 0, template: "", sort: { key: "", dir: 1 }, skipGames: new Set(), verifyLevel: "full", packFormat: "nup",
+  setup: null, sources: [], removed: new Set(), off: {}, paused: false, starting: false, lastRun: null, shutdownAt: 0, template: "", sort: { key: "", dir: 1 }, skipGames: {}, extractTemplate: "", verifyLevel: "full", packFormat: "nup",
   // the newest version published of each title ID asked (null when the list does not know it),
   // and the day of the list of versions: null until it is read, "" when there is none
   published: new Map(), versionsDate: null,

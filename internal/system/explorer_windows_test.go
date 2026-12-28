@@ -132,7 +132,7 @@ func TestMenuAddedAndRemoved(t *testing.T) {
 		t.Error("an entry that does not fit")
 	}
 
-	other := ExplorerMenu{Verify: "Verificar", Info: "Detalles", Compress: "Comprimir", Decompress: "Descomprimir", Pack: "Juntar"}
+	other := ExplorerMenu{Verify: "Verificar", Info: "Detalles", Compress: "Comprimir", Decompress: "Descomprimir", Pack: "Combinar"}
 	if err := RelabelMenu(`D:\Elsewhere\nxpress.exe`, other); err != nil {
 		t.Fatal(err)
 	}

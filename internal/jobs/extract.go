@@ -1,0 +1,447 @@
+package jobs
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/DeLFuS77/NXPress/internal/system"
+	"github.com/dtrunk90/switch-library-manager-web/switchfs/nup"
+	"github.com/dtrunk90/switch-library-manager-web/switchfs/optimize"
+
+	"github.com/dtrunk90/switch-library-manager-web/switchfs"
+)
+
+// Extract (--extract, #189) writes the files of a game in a folder: the ExeFS and the RomFS of the
+// game, the ones of its newest update (its RomFS whole, read over the one of the game) and the
+// RomFS of each DLC. The folders are the ones of an unpacked NUP, which is a dump folder too, so
+// Combine makes a NUP or a .nx of them again.
+
+// DefaultExtractTemplate is the name of the folder of each game when no other is given: the one
+// its NUP would get.
+const DefaultExtractTemplate = emuTemplate
+
+// extractInfo is the file of the folder of a game that tells what it holds.
+const extractInfo = "info.txt"
+
+// openGame reads the files of a game (a variable, so a test stands in for a reader that trips)
+var openGame = optimize.OpenNupGame
+
+// ExtractGames writes, of the NSP, NSZ, XCI and XCZ files given, one folder per game, next to its
+// files or in -o. Each NCA is checked by its hashes before, and the folder gets its name once all
+// its files are written; one there already is never written into. It gives how many files failed.
+func ExtractGames(ctx context.Context, o Options, out Output) int {
+	return eachGame(ctx, o, "left out of the games to extract", out, func(ctx context.Context, files []string, next string) int {
+		return extractOne(ctx, o, files, next, out)
+	})
+}
+
+// extractOne extracts the files of one game and tells each of them: the first one with the new
+// folder, the others extracted into it.
+func extractOne(ctx context.Context, o Options, files []string, next string, out Output) int {
+	name, note, err := extractGame(ctx, o, files, next, out)
+	err = shown(err)
+	failed := err != nil && !IsModified(err) && !IsSkipped(err)
+	for i, file := range files {
+		switch {
+		case failed || IsSkipped(err):
+			out.Done(file, "", "", err)
+		case i == 0:
+			out.Done(file, name, note, err)
+		default:
+			out.Done(file, "", "extracted into "+filepath.Base(name), nil)
+		}
+	}
+	if failed {
+		return len(files)
+	}
+	return 0
+}
+
+// extractedTitle is one title of the folder of a game, as its info.txt tells it.
+type extractedTitle struct {
+	kind    byte
+	id      string
+	version uint32
+	// the build ID of its main, in hexadecimal; "" for a title without code
+	build  string
+	folder string
+	files  int
+	size   int64
+}
+
+func extractGame(ctx context.Context, o Options, files []string, next string, out Output) (output string, note string, err error) {
+	if !optimize.Built {
+		return "", "", errors.New("this build of NXPress cannot extract a game: it needs the C++ code built in (cgo)")
+	}
+	titles, err := gameTitles(files)
+	if err != nil {
+		return "", "", err
+	}
+	name, err := extractFolder(o, files, next)
+	if err == nil {
+		err = claim(ctx, files[0], name)
+	}
+	if err != nil {
+		return "", "", err
+	}
+	if _, err := os.Lstat(name); err == nil {
+		return "", "", Skipped(fmt.Sprintf("%s is already there: move or rename it to extract the game again", filepath.Base(name)))
+	}
+	changed, err := changedByTool(ctx, o, files, out)
+	if err != nil {
+		return "", "", err
+	}
+	// the files are written in a hidden folder beside the new one, which takes its name at the end;
+	// the NSP an NSZ, XCI or XCZ is read through goes there too
+	work := filepath.Join(filepath.Dir(name), fmt.Sprintf(".nxpress-extract-%d", time.Now().UnixNano()))
+	if err := os.Mkdir(work, 0o755); err != nil {
+		return "", "", err
+	}
+	defer os.RemoveAll(work)
+	// a game that trips its reader fails alone, and the rest of the work goes on: a malformed one,
+	// or one with a DLC whose RomFS holds no file
+	defer func() {
+		if r := recover(); r != nil {
+			output, note, err = "", "", fmt.Errorf("the game could not be read: %v", r)
+			for _, title := range titles {
+				if title.Type == "DLC" {
+					err = errors.New("the game could not be read with its DLC: one of them may hold no files. Extract it without them")
+				}
+			}
+		}
+	}()
+	game, err := openGame(ctx, files, work, stepProgress(out, files[0]))
+	if err != nil {
+		if strings.Contains(err.Error(), "sparse storage") {
+			err = errors.New("the game uses sparse storage: it holds only what its update reads, so give its update too")
+		}
+		return "", "", err
+	}
+	defer game.Close()
+	planned, told, err := planExtract(game.Packages)
+	if err != nil {
+		return "", "", err
+	}
+	written := filepath.Join(work, "game")
+	workers := nupWorkers(o)
+	workers = min(nupReaders(files[0], workers), nupReaders(filepath.Dir(name), workers))
+	if err := writeExtracted(ctx, written, planned, workers, out.Progress(files[0], "Extracting")); err != nil {
+		return "", "", err
+	}
+	info := extractedInfo(titles, told, files)
+	if err := os.WriteFile(filepath.Join(written, extractInfo), []byte(info), 0o644); err != nil {
+		return "", "", err
+	}
+	// a folder that took the name meanwhile is never replaced
+	if _, err := os.Lstat(name); err == nil {
+		return "", "", fmt.Errorf("%s appeared while the game was extracted: move or rename it and extract the game again", filepath.Base(name))
+	}
+	if err := system.RenameDone(written, name); err != nil {
+		return "", "", err
+	}
+	total, contents := int64(0), []string{"the game"}
+	for _, title := range told {
+		total += title.size
+		if title.kind == nup.KindUpdate {
+			contents = append(contents, fmt.Sprintf("its update v%d", title.version))
+		}
+	}
+	if game.Dlcs > 0 {
+		contents = append(contents, count(game.Dlcs, "DLC", "DLC"))
+	}
+	notes := []string{fmt.Sprintf("%s: %s, %s", strings.Join(contents, ", "), count(len(planned), "file", "files"), size(total))}
+	if game.Sparse {
+		notes = append(notes, "the game uses sparse storage: its update holds the whole game, as it plays it")
+	}
+	if game.OlderUpdates > 0 {
+		notes = append(notes, count(game.OlderUpdates, "older update", "older updates")+" left out: the folder holds the newest")
+	}
+	if changed > 0 {
+		return name, "", modified(joinNotes(append(notes, fmt.Sprintf("%d NCA changed by a tool: the folder holds the game as the tool left it", changed))...))
+	}
+	return name, joinNotes(notes...), nil
+}
+
+// extractFolder is the folder the files of a game go in: named by --pack-name, in -o or in next.
+func extractFolder(o Options, files []string, next string) (string, error) {
+	template := o.PackName
+	if template == "" {
+		template = DefaultExtractTemplate
+	}
+	return packName(o, files, template, "", 0, next)
+}
+
+// ExtractedAlready is the folder the game of the files given would go in, when something has its
+// name already, so the game would be left as it is; "" when nothing has.
+func ExtractedAlready(o Options, files []string, next string) string {
+	folder, err := extractFolder(o, files, next)
+	if err != nil {
+		return ""
+	}
+	if _, err := os.Lstat(folder); err != nil {
+		return ""
+	}
+	return folder
+}
+
+// gameTitles reads the titles of the files of a game, and tells what cannot be extracted before
+// anything is read: an update or a DLC without its game, and a game of several programs.
+func gameTitles(files []string) ([]*switchfs.ContentMetaAttributes, error) {
+	titles, game := []*switchfs.ContentMetaAttributes{}, false
+	for _, file := range files {
+		read, err := ReadTitles(file)
+		if err != nil {
+			return nil, err
+		}
+		for _, title := range read {
+			game = game || title.Type == "BASE"
+			if title.Type == "DLC" {
+				continue
+			}
+			for content := range title.Contents {
+				if strings.HasPrefix(content, "Program#") {
+					return nil, errors.New("a game of more than one program is not extracted")
+				}
+			}
+		}
+		titles = append(titles, read...)
+	}
+	if !game {
+		return nil, errors.New("the game itself is not among the files given: its update and its DLC are extracted with it")
+	}
+	return titles, nil
+}
+
+// plannedFile is a file to extract: where it goes in the folder of the game, and its data.
+type plannedFile struct {
+	path string
+	file nup.PackedFile
+}
+
+// planExtract tells where each file of a game goes, in the folders of an unpacked NUP, and the
+// titles written. Every name is checked before anything is written: one that would leave the
+// folder, that the system does not take, or that two files would share fails the game.
+func planExtract(packages []nup.PackedPackage) ([]plannedFile, []extractedTitle, error) {
+	key := func(path string) string {
+		if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
+			return strings.ToLower(path)
+		}
+		return path
+	}
+	files, folders := map[string]bool{}, map[string]bool{}
+	planned, titles := []plannedFile{}, []extractedTitle{}
+	for _, pkg := range packages {
+		held := nup.Package{Kind: pkg.Source.Kind, TitleID: pkg.Source.TitleID, Version: pkg.Source.Version}
+		folder := (&nup.Container{Packages: []nup.Package{held}}).PackageFolder(0)
+		title := extractedTitle{kind: held.Kind, id: held.TitleIDText(), version: held.Version, folder: filepath.ToSlash(folder),
+			build: fmt.Sprintf("%X", pkg.Source.BuildID), files: len(pkg.Files)}
+		for _, file := range pkg.Files {
+			if err := extractable(file.Path); err != nil {
+				return nil, nil, err
+			}
+			path := title.folder + "/" + file.Path
+			if files[key(path)] || folders[key(path)] {
+				return nil, nil, fmt.Errorf("the game holds two files, or a file and a folder, that would be written to the same place: %s", path)
+			}
+			files[key(path)] = true
+			for at := strings.LastIndexByte(path, '/'); at > 0; at = strings.LastIndexByte(path[:at], '/') {
+				parent := key(path[:at])
+				if files[parent] {
+					return nil, nil, fmt.Errorf("the game holds two files, or a file and a folder, that would be written to the same place: %s", path[:at])
+				}
+				if folders[parent] {
+					break
+				}
+				folders[parent] = true
+			}
+			title.size += file.Size
+			planned = append(planned, plannedFile{path: path, file: file})
+		}
+		titles = append(titles, title)
+	}
+	return planned, titles, nil
+}
+
+// extractable tells whether a path of a game can be written as it is under a folder.
+func extractable(path string) error {
+	for _, name := range strings.Split(path, "/") {
+		bad := name == "" || name == "." || name == ".." || strings.ContainsRune(name, '\\')
+		for _, r := range name {
+			bad = bad || r < 0x20
+		}
+		if runtime.GOOS == "windows" {
+			stem, _, _ := strings.Cut(name, ".")
+			bad = bad || strings.ContainsAny(name, `<>:"|?*`) || strings.HasSuffix(name, ".") || strings.HasSuffix(name, " ") ||
+				reservedName.MatchString(strings.TrimRight(stem, " "))
+		}
+		if bad {
+			return fmt.Errorf("the game holds a file whose name cannot be written here: %q", path)
+		}
+	}
+	return nil
+}
+
+// writeExtracted writes the files of a game under root, which it makes, several at once, and
+// tells the bytes written. The first one that fails stops the others.
+func writeExtracted(ctx context.Context, root string, files []plannedFile, workers int, progress func(done int64, total int64)) error {
+	if err := os.Mkdir(root, 0o755); err != nil {
+		return err
+	}
+	made, total := map[string]bool{}, int64(0)
+	for _, file := range files {
+		total += file.file.Size
+		folder := filepath.Dir(filepath.Join(root, filepath.FromSlash(file.path)))
+		if made[folder] {
+			continue
+		}
+		made[folder] = true
+		if err := os.MkdirAll(folder, 0o755); err != nil {
+			return err
+		}
+	}
+	progress(0, total)
+	ctx, stop := context.WithCancelCause(ctx)
+	defer stop(nil)
+	var (
+		mutex sync.Mutex
+		wait  sync.WaitGroup
+		done  int64
+		next  int
+	)
+	wrote := func(size int64) {
+		mutex.Lock()
+		defer mutex.Unlock()
+		done += size
+		progress(done, total)
+	}
+	for range max(1, min(workers, len(files))) {
+		wait.Add(1)
+		go func() {
+			defer wait.Done()
+			buffer := make([]byte, 1<<20)
+			for {
+				mutex.Lock()
+				i := next
+				next++
+				mutex.Unlock()
+				if i >= len(files) || ctx.Err() != nil {
+					return
+				}
+				if err := extractFile(ctx, filepath.Join(root, filepath.FromSlash(files[i].path)), files[i].file, buffer, wrote); err != nil {
+					stop(fmt.Errorf("%s: %w", files[i].path, err))
+					return
+				}
+			}
+		}()
+	}
+	wait.Wait()
+	return context.Cause(ctx)
+}
+
+// extractFile writes one file of a game, all of its bytes, to a path nothing has.
+func extractFile(ctx context.Context, path string, file nup.PackedFile, buffer []byte, wrote func(size int64)) (err error) {
+	source, err := file.Open()
+	if err != nil {
+		return err
+	}
+	defer source.Close()
+	target, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if closed := target.Close(); err == nil {
+			err = closed
+		}
+	}()
+	for left := file.Size; left > 0; {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		piece := buffer[:min(left, int64(len(buffer)))]
+		if _, err := io.ReadFull(source, piece); err != nil {
+			return err
+		}
+		if _, err := target.Write(piece); err != nil {
+			return err
+		}
+		left -= int64(len(piece))
+		wrote(int64(len(piece)))
+	}
+	return nil
+}
+
+// extractedInfo is the info.txt of the folder of a game: a section for the game, one for its
+// update and one for each DLC, then the files they come from.
+func extractedInfo(read []*switchfs.ContentMetaAttributes, titles []extractedTitle, files []string) string {
+	name, publisher := "", ""
+	display := func(title extractedTitle) string {
+		for _, found := range read {
+			if strings.EqualFold(found.TitleId, title.id) && found.Version == int(title.version) && found.Ncap != nil {
+				return oneLine(found.Ncap.DisplayVersion)
+			}
+		}
+		return ""
+	}
+	// the name of the game, else the one of its update
+	for _, kind := range []string{"BASE", "UPD"} {
+		for _, title := range read {
+			if title.Type == kind && name == "" {
+				name, publisher = reportName(title.Ncap)
+			}
+		}
+	}
+	var out strings.Builder
+	line := func(key, value string) {
+		if value != "" {
+			fmt.Fprintf(&out, "%s = %s\n", key, value)
+		}
+	}
+	for i, title := range titles {
+		if i > 0 {
+			out.WriteString("\n")
+		}
+		switch title.kind {
+		case nup.KindBase:
+			out.WriteString("[game]\n")
+			line("name", oneLine(name))
+			line("publisher", oneLine(publisher))
+		case nup.KindUpdate:
+			out.WriteString("[update]\n")
+		default:
+			fmt.Fprintf(&out, "[dlc %s]\n", title.id)
+		}
+		line("title_id", title.id)
+		line("version", fmt.Sprint(title.version))
+		line("display_version", display(title))
+		line("build_id", title.build)
+		if title.files > 0 {
+			line("folder", title.folder)
+		}
+		line("files", fmt.Sprint(title.files))
+		line("size", fmt.Sprint(title.size))
+	}
+	out.WriteString("\n[sources]\n")
+	for i, file := range files {
+		line(fmt.Sprint(i+1), filepath.Base(file))
+	}
+	return out.String()
+}
+
+// oneLine is a text of the control data of a game on one line.
+func oneLine(text string) string {
+	return strings.Join(strings.Fields(strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7F {
+			return ' '
+		}
+		return r
+	}, text)), " ")
+}

@@ -81,7 +81,7 @@ function takenOut(items, name, restore) {
 // the card at the end of a work that wrote files: what it saved, how long it took, and the
 // files that saved the most
 function showDone(event, status) {
-  const writes = ["compress", "decompress", "recompress", "trim", "convert", "split", "pack", "fat32"];
+  const writes = ["compress", "decompress", "recompress", "trim", "convert", "split", "extract", "pack", "fat32"];
   if (event.cancelled || !state.lastRun || !writes.includes(state.lastRun.mode)) return;
   const rows = [...state.rows.values()].filter(row => row.run === state.lastRun.started);
   if (!rows.length) return;
@@ -184,7 +184,7 @@ function stepText(step) {
 }
 
 // warnings of the list, from the games read: an update with a newer one beside it, a title given
-// twice; in Pack also an update or a DLC without its game, and a DLC that needs a newer game
+// twice; in Combine and Extract also an update or a DLC without its game; in Combine, a DLC that needs a newer game
 // than the list brings; and, with the versions published, a newer version out
 function listWarnings() {
   const read = [...state.rows.values()].filter(row => !row.item.result && row.game && row.game.titleId);
@@ -219,7 +219,7 @@ function listWarnings() {
     const game = games.get(row.game.type === "BASE" ? row.game.titleId : row.game.gameId);
     if (newer) warnings.set(row, t("warnNewer")(newer.game.versionTxt || "v" + newer.game.version));
     else if (same.some(other => twice(row, other))) warnings.set(row, t("warnTwice"));
-    else if (state.mode === "pack" && row.game.type !== "BASE" && row.game.titles === 1 && game && !game.base) warnings.set(row, t("warnNoGame"));
+    else if (["pack", "extract"].includes(state.mode) && row.game.type !== "BASE" && row.game.titles === 1 && game && !game.base) warnings.set(row, t("warnNoGame"));
     else if (state.mode === "pack" && row.game.type === "DLC" && row.game.needsGame > 0 && game && game.base && game.reach < row.game.needsGame) warnings.set(row, t("warnNeedsGame")(row.game.needsGame, game.reach));
   }
   publishedWarnings(read, warnings);

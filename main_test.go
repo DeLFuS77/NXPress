@@ -51,6 +51,7 @@ func TestWindowLaunch(t *testing.T) {
 		{[]string{"--open", gone}, true, []string{}, "", true},
 		{[]string{"--section", "verify", game, gone}, true, []string{game}, "verify", false},
 		{[]string{"--section", "pack", folder}, true, []string{folder}, "pack", false},
+		{[]string{"--section", "extract", folder}, true, []string{folder}, "extract", false},
 		{[]string{"--section", "erase", game}, false, nil, "", false},
 		{[]string{"--section", "verify"}, false, nil, "", false},
 		{[]string{"--open"}, false, nil, "", false},

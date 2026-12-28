@@ -425,14 +425,20 @@ function rowOf(file) {
   return state.rows.get(file);
 }
 
+// the games left out by hand in the section shown: Combine and Extract keep their own choice
+const skipOf = (mode = state.mode) => state.skipGames[mode] || (state.skipGames[mode] = new Set());
+
 // the packs by game the list would make, before they are made: each game with a box to leave it
-// out; a game packed before where its pack would go, and a game of one file, are left out
+// out; a game packed before where its pack would go, and a game of one file, are left out. In
+// Extract, the folders by game: one there already, and a game that is not in the list, are too
 let packTimer = 0;
 function previewPacks() {
   clearTimeout(packTimer);
   packTimer = setTimeout(async () => {
-    const list = $("pack-plan");
-    if (state.mode !== "pack") return;
+    const extracts = state.mode === "extract";
+    const list = $(extracts ? "extract-plan" : "pack-plan");
+    if (state.mode !== "pack" && !extracts) return;
+    const left = skipOf();
     // the NUP of each dump folder is named by the same template as the packs of each game, and by
     // it with dump folders only; with one file of the others, by the name of its game
     const dumps = state.items.filter(item => item.dump).map(item => item.path);
@@ -443,28 +449,31 @@ function previewPacks() {
         if (row && row.game && names[path] && row.game.nupName !== names[path]) { row.game.nupName = names[path]; paint(row); }
       }
     }
-    if (!($("pack-games").checked || $("pack-emu").checked) || onlyDumps()) return;
-    const emu = packEmu();
+    if (!extracts && (!($("pack-games").checked || $("pack-emu").checked) || onlyDumps())) return;
+    const emu = !extracts && packEmu();
     const paths = pickedItems().map(item => item.path);
-    const plan = paths.length && state.keys ? await app().PackPlan(paths, state.sources, state.output, state.packTemplate) || [] : [];
+    const ask = extracts ? () => app().ExtractPlan(paths, state.sources, state.output, state.extractTemplate) : () => app().PackPlan(paths, state.sources, state.output, state.packTemplate);
+    const plan = paths.length && state.keys ? await ask() || [] : [];
     list.innerHTML = "";
-    $("pack-plan-empty").hidden = plan.length > 0;
+    $(extracts ? "extract-plan-empty" : "pack-plan-empty").hidden = plan.length > 0;
     plan.forEach((game, i) => {
       const item = document.createElement("li");
       item.style.animationDelay = Math.min(i, 12) * 25 + "ms";
       // a game alone makes its NUP too; a SuperNSP needs two files
-      const alone = !emu && game.files.length < 2;
-      const blocked = alone || (!emu && !!game.packed && !$("overwrite").checked);
+      const alone = !emu && !extracts && game.files.length < 2;
+      // the update and the DLC are extracted with their game, which has to be in the list
+      const gameless = extracts && game.titles === game.dlcs + (game.update ? 1 : 0);
+      const blocked = alone || gameless || (!emu && !!game.packed && (extracts || !$("overwrite").checked));
       item.innerHTML = `<label class="check"><input type="checkbox"><span><b></b><small></small></span></label>`;
       const box = item.querySelector("input");
-      box.checked = !blocked && !state.skipGames.has(game.id);
+      box.checked = !blocked && !left.has(game.id);
       box.disabled = blocked;
-      box.onchange = () => { if (box.checked) state.skipGames.delete(game.id); else state.skipGames.add(game.id); item.classList.toggle("off", !box.checked); };
+      box.onchange = () => { if (box.checked) left.delete(game.id); else left.add(game.id); item.classList.toggle("off", !box.checked); };
       item.classList.toggle("off", !box.checked);
       item.querySelector("b").textContent = game.name;
-      item.querySelector("small").textContent = game.packed ? t("packPlanPacked")(game.packed) : alone ? t("packPlanOne") : t("packPlanFiles")(game.files.length);
-      if (emu) {
-        // what its NUP holds, and when nx2-flow does not open it (more than 64 titles)
+      item.querySelector("small").textContent = gameless ? t("warnNoGame") : game.packed ? t(extracts ? "extractThere" : "packPlanPacked")(game.packed) : alone ? t("packPlanOne") : t("packPlanFiles")(game.files.length);
+      if (emu || extracts && !blocked) {
+        // what its NUP or its folder holds, and when nx2-flow does not open it (more than 64 titles)
         const small = item.querySelector("small");
         small.textContent = "";
         const pills = document.createElement("span");
@@ -474,7 +483,7 @@ function previewPacks() {
         if (game.update) pill(t("planUpdate")(game.update), "update");
         if (game.dlcs) pill(t("planDlc")(game.dlcs), "dlc");
         small.append(pills);
-        if (game.titles > 64) {
+        if (emu && game.titles > 64) {
           const warn = document.createElement("span");
           warn.className = "plan-warn";
           warn.textContent = "⚠ " + t("planNx2flow")(game.titles);

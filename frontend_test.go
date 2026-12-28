@@ -46,7 +46,7 @@ for (const code of codes) {
 // every function answers with text for the arguments the page gives it
 const calls = {
   keys: [[""], ["C:\\keys\\prod.keys"]],
-  start: ["compress", "decompress", "recompress", "trim", "verify", "convert", "split", "pack", "info", "fat32", "rename"].map(mode => [mode]),
+  start: ["compress", "decompress", "recompress", "trim", "verify", "convert", "split", "extract", "pack", "info", "fat32", "rename"].map(mode => [mode]),
   gameKind: [["BASE"], ["UPD"], ["DLC"]],
   shutdownFailed: [[true], [false]],
 };
@@ -204,6 +204,25 @@ const samples = [
   ["a DLC: DLC are left as they are; it stays where it is: it was copied, but the original could not be deleted: access denied", "was copied"],
   ["a DLC: DLC are left as they are; it stays where it is: its copy did not read back the same", "read back"],
   ["files left as they are moved to D:\Switch\Left: 3", "files left"],
+  // Extract: what the folder of a game holds, and why one was not written
+  ["left out of the games to extract", "left out"],
+  ["extracted into Game [0100000000010000][v65536]", "extracted"],
+  ["the game, its update v65536, 1 DLC: 15 files, 327.9 KB", "the game"],
+  ["the game, its update v65536, 1 DLC: 15 files, 327.9 KB", "its update"],
+  ["the game, its update v65536, 1 DLC: 15 files, 327.9 KB", " files, "],
+  ["the game, 12 DLC: 15 files, 1.2 GB; the game uses sparse storage: its update holds the whole game, as it plays it", "the game"],
+  ["the game: 2104 files, 7.2 GB; 2 older updates left out: the folder holds the newest", "left out"],
+  ["the game, its update v65536: 15 files, 327.9 KB; 1 older update left out: the folder holds the newest; 3 NCA changed by a tool: the folder holds the game as the tool left it", "the folder holds"],
+  ["Game [0100000000010000][v0] is already there: move or rename it to extract the game again", "already there"],
+  ["Game [0100000000010000][v0] appeared while the game was extracted: move or rename it and extract the game again", "appeared"],
+  ["the game itself is not among the files given: its update and its DLC are extracted with it", "among the files"],
+  ["a game of more than one program is not extracted", "more than one"],
+  ["the game uses sparse storage: it holds only what its update reads, so give its update too", "sparse storage: it"],
+  ["the game could not be read with its DLC: one of them may hold no files. Extract it without them", "could not be read"],
+  ["the game could not be read: runtime error", "could not be read"],
+  ["the game holds a file whose name cannot be written here: \"romfs/a?b\"", "cannot be written"],
+  ["the game holds two files, or a file and a folder, that would be written to the same place: base/romfs/A", "same place"],
+  ["this build of NXPress cannot extract a game: it needs the C++ code built in (cgo)", "cannot extract"],
   // where the originals went with the recycle bin, and why one stayed
   ["8.0 GB -> 5.1 GB, 36.2% smaller; the original is in the recycle bin", "recycle bin"],
   ["the originals are in the recycle bin", "recycle bin"],
