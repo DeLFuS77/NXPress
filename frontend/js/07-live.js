@@ -114,6 +114,7 @@ function paintExplorer() {
 }
 // the entries of the menu of the Explorer, by the names of the sections
 const menuTexts = () => ({ verify: t("verify"), info: t("info"), compress: t("compress"), decompress: t("decompress"), pack: t("pack") });
+const menuNames = () => Object.values(menuTexts()).join("|");
 async function setExplorer(call, after) {
   try {
     state.explorer = await call();
@@ -200,9 +201,10 @@ function render() {
     state.closeLanguage = state.language;
     app().CloseTexts(t("closeAsk"), t("closeYes"), t("closeNo")).catch(() => { });
   }
-  // the menu of the Explorer speaks the language of the page (#88)
-  if (state.explorer.menu === "here" && load("menuLanguage", "") !== state.language) {
-    save("menuLanguage", state.language);
+  // the menu of the Explorer has the names of the page: written again in another language (#88)
+  // and when a new version changes a name
+  if (state.explorer.menu === "here" && load("menuNames", "") !== menuNames()) {
+    save("menuNames", menuNames());
     app().RelabelExplorerMenu(menuTexts()).catch(() => { });
   }
   paintStatus();

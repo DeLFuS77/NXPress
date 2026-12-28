@@ -307,7 +307,7 @@ async function main() {
   $("extract-template-reset").onclick = async () => { state.extractTemplate = await app().DefaultExtractTemplate(); $("extract-template").value = state.extractTemplate; save("settings", settings()); previewPacks(); };
   // the menu of NXPress in the Explorer, in the language of the page (#88), and the program of
   // its files (#87): added when not there or there for another copy, else taken away
-  $("explorer-menu").onclick = () => setExplorer(() => app().SetExplorerMenu(state.explorer.menu !== "here", menuTexts()), () => save("menuLanguage", state.language));
+  $("explorer-menu").onclick = () => setExplorer(() => app().SetExplorerMenu(state.explorer.menu !== "here", menuTexts()), () => save("menuNames", menuNames()));
   $("explorer-files").onclick = () => setExplorer(() => app().SetExplorerFiles(state.explorer.files !== "here"));
   $("open-start").onchange = () => save("openStart", $("open-start").checked);
   $("send-to").onclick = async () => {

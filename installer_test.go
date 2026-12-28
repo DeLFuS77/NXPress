@@ -10,7 +10,7 @@ import (
 // chosen; one NXPress has not is English.
 func TestMenuTexts(t *testing.T) {
 	spanish := menuTexts("es")
-	if spanish.Verify != "Verificar" || spanish.Info != "Detalles" || spanish.Compress != "Comprimir" || spanish.Decompress != "Descomprimir" || spanish.Pack != "Juntar" {
+	if spanish.Verify != "Verificar" || spanish.Info != "Detalles" || spanish.Compress != "Comprimir" || spanish.Decompress != "Descomprimir" || spanish.Pack != "Combinar" {
 		t.Errorf("es: %+v", spanish)
 	}
 	english := menuTexts("xx")
