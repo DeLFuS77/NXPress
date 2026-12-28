@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.7.46
 
 ### New
 
@@ -9,9 +9,11 @@
 ### Improvements
 
 - The whole menu on the left fits in the smallest window
+- In Spanish, Combine is "Combinar" and merge is "unir", instead of "juntar"
 
 ### Fixes
 
+- NXPress no longer closes when a game with a DLC that holds no files is made into a NUP or a .nx: the NUP has the DLC in it, and a .nx leaves it out and the originals are kept
 - On macOS, NXPress copied from the disk image passes the strict check of its signature
 
 ## 1.7.45
