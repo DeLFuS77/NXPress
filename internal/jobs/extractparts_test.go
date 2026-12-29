@@ -568,3 +568,51 @@ func TestExtractPartsOfEachFormat(t *testing.T) {
 		})
 	}
 }
+
+// {layout} tells in the name of the folder whether everything went in one (#189): both layouts of a
+// game go side by side under one template, and the plan finds the folder of the one chosen.
+func TestExtractLayoutInTheName(t *testing.T) {
+	needsCgo(t)
+	folder, to := t.TempDir(), t.TempDir()
+	game, dlc := madeUpGame(t, folder)
+	files := []string{game.Base.Path, game.Update.Path, dlc.Path}
+	options := func(parts ExtractParts) Options {
+		return Options{Extract: true, ExtractParts: parts, Files: files, Output: to, PackName: "{name} ({contents}) [{layout}]"}
+	}
+	want := []string{}
+	for _, one := range []struct {
+		parts ExtractParts
+		name  string
+	}{
+		{ExtractParts{}, "Synthetic Game (1G+1U+1D) [Split]"},
+		{ExtractParts{Merged: true}, "Synthetic Game (1G+1U+1D) [Merged]"},
+		{ExtractParts{NoGame: true}, "Synthetic Game (1U+1D) [Split]"},
+		{ExtractParts{NoDlc: true, Merged: true}, "Synthetic Game (1G+1U) [Merged]"},
+	} {
+		if there := ExtractedAlready(options(one.parts), files, ""); there != "" {
+			t.Errorf("%s: %s is told to be there before it is written", one.name, there)
+		}
+		if out := (&testkit.Results{}); RunJobs(context.Background(), options(one.parts), out) != 0 {
+			t.Fatalf("%s: %v", one.name, out.Results)
+		}
+		want = append(want, one.name)
+		if there := ExtractedAlready(options(one.parts), files, ""); filepath.Base(there) != one.name {
+			t.Errorf("the folder there is %q, want %q", there, one.name)
+		}
+	}
+	slices.Sort(want)
+	if made := testkit.List(to); !reflect.DeepEqual(made, want) {
+		t.Errorf("written: %q, want %q", made, want)
+	}
+}
+
+// Without --pack-name the folder keeps the name of always, whatever its layout.
+func TestExtractDefaultNameTellsNoLayout(t *testing.T) {
+	needsCgo(t)
+	game, _ := madeUpGame(t, t.TempDir())
+	for _, merged := range []bool{false, true} {
+		if name, _, _, _ := extractedTo(t, ExtractParts{Merged: merged}, game.Base.Path, game.Update.Path); name != extractedName {
+			t.Errorf("merged %v: %q, want %q", merged, name, extractedName)
+		}
+	}
+}

@@ -47,6 +47,14 @@ func (p ExtractParts) takes(kind string, id string) bool {
 	return true
 }
 
+// layout is how the folder of a game is laid out, as {layout} writes it in its name.
+func (p ExtractParts) layout() string {
+	if p.Merged {
+		return "Merged"
+	}
+	return "Split"
+}
+
 func (p ExtractParts) takesTitle(title *switchfs.ContentMetaAttributes) bool {
 	return p.takes(title.Type, title.TitleId)
 }

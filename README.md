@@ -155,7 +155,7 @@ Game [0100000000010000][v65536]
 
 Each NCA is checked by its hash before, the originals stay, and a folder there already is never written into. It is the layout of a dump folder, so Combine makes a NUP or a .nx of it again. A game of more than one program is not extracted, and an update or a DLC needs its game among the files.
 
-What is extracted can be chosen: the game, its update and its DLC, all of them or some (`--extract-only game,update,dlc`, or the title ID of a DLC). The RomFS of the update already holds the files of the game, so the update alone writes about half. What is left out is not read, and `info.txt` tells it with `extracted = no`. The name of the folder does not tell the choice: to extract a game twice, give the second folder another name (`--pack-name`).
+What is extracted can be chosen: the game, its update and its DLC, all of them or some (`--extract-only game,update,dlc`, or the title ID of a DLC). The RomFS of the update already holds the files of the game, so the update alone writes about half. What is left out is not read, and `info.txt` tells it with `extracted = no`. The name of the folder tells the choice only when `--pack-name` asks for it, so a game can be extracted twice: `{contents}` writes what was taken (`1G+1U+2D`) and `{layout}` whether it is `Split` or `Merged`.
 
 Everything can also go in one folder (`--extract-merged`): the game as its update leaves it, written once, with the files of its DLC.
 

@@ -226,7 +226,7 @@ func extractFolder(o Options, files []string, next string) (string, error) {
 	if template == "" {
 		template = DefaultExtractTemplate
 	}
-	return packNameOf(o, files, template, "", 0, next, o.ExtractParts.takesTitle)
+	return packNameOf(o, files, template, "", 0, next, o.ExtractParts.takesTitle, o.ExtractParts.layout())
 }
 
 // ExtractedAlready is the folder the game of the files given would go in, when something has its

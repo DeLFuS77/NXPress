@@ -1,7 +1,8 @@
 "use strict";
 
 // the fields of a template, one to a row: what each writes, an example, and its name as Switch
-// Library Manager writes it (#43). The rows are made once; their texts follow the language.
+// Library Manager writes it (#43); the ones of the folders of Extract alone end in true. The rows are
+// made once; their texts follow the language.
 const templateFields = [
   ["{name}", "{TITLE_NAME}", "fieldName", "Moonlit Orchard"],
   ["{id}", "{TITLE_ID}", "fieldId", "0100A1B2C3D40000"],
@@ -17,11 +18,13 @@ const templateFields = [
   ["{region}", "{REGION}", "fieldRegion", "World · Japan"],
   ["{modified}", "{MODIFIED}", "fieldModified", "Modified"],
   ["{experimental}", "", "fieldExperimental", "NCZSECT2"],
+  ["{layout}", "", "fieldLayout", "Merged · Split", true],
 ];
+const fieldsOf = extract => templateFields.filter(([, , , , extractOnly]) => extract || !extractOnly);
 function fillFields() {
   for (const table of document.querySelectorAll("table.fields")) {
     table.innerHTML = `<thead><tr><th data-t="fieldsField"></th><th data-t="fieldsWrites"></th></tr></thead><tbody></tbody>`;
-    for (const [field, upper, key, example] of templateFields) {
+    for (const [field, upper, key, example] of fieldsOf("extract" in table.dataset)) {
       const tr = document.createElement("tr");
       tr.innerHTML = `<td><code></code><small></small></td><td><span></span><small class="example"></small></td>`;
       tr.querySelector("code").textContent = field;
