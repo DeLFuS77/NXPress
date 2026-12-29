@@ -17,7 +17,8 @@ if [ -z "${DROP_SCREEN:-}" ]; then
 fi
 
 work="$(mktemp -d)"
-trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "${work}"' EXIT
+# the program ends before its folder is removed, for it writes in it until then
+trap 'kill $(jobs -p) 2>/dev/null || true; wait 2>/dev/null || true; rm -rf "${work}"' EXIT
 mkdir -p "${work}/home" "${work}/games of ñ"
 head -c 300000 /dev/urandom > "${work}/games of ñ/one [v0].nsp"
 head -c 400000 /dev/urandom > "${work}/two.xci"

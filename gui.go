@@ -93,6 +93,9 @@ func runWindow(start launch) int {
 			WebviewUserDataPath:  portable.WebviewFolder(),
 			WebviewIsTransparent: mica, WindowIsTranslucent: mica, BackdropType: backdrop,
 		},
+		// the right-click menu to copy and paste, which the page shows only in its text fields and
+		// on text that is selected (#189)
+		EnableDefaultContextMenu: true,
 	})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "nxpress:", err)
