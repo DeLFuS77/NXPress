@@ -257,11 +257,11 @@ async function main() {
   $("cover-dialog").addEventListener("close", () => { cover.round++; });
   document.addEventListener("paste", pasteIcon);
   // 2: a drop answers before it lands: the whole window says how many files it takes
-  watchDrops(window, window.runtime, $("drop-overlay"), () => state.busy, (show, count) => {
+  watchDrops(window, window.runtime, $("drop-overlay"), () => !takesDrops(), (show, count) => {
     if (show) $("drop-text").textContent = t("dropOverlay")(count);
     $("drop-overlay").hidden = !show;
     if (show) replay("enter", $("drop-overlay").firstElementChild);
-  });
+  }, () => (state.setup.platform || "").startsWith("linux/"));
   // 7: the keys of the window
   // the card over a game and the menu of a file go with Escape and with a scroll; the menu also
   // with a click out of it, and its arrows move between its items

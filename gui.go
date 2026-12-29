@@ -68,6 +68,9 @@ func runWindow(start launch) int {
 		background.A = 0
 		backdrop = windows.Mica
 	}
+	// only on macOS is the browser of the window left without drops: Windows reads the files from
+	// the page, and on Linux the window would get none (#189)
+	drops := &wailsoptions.DragAndDrop{EnableFileDrop: true, DisableWebViewDrop: runtime.GOOS == "darwin"}
 	err := wails.Run(&wailsoptions.App{
 		Title:              brandName + " " + version,
 		Width:              place.Width,
@@ -81,7 +84,7 @@ func runWindow(start launch) int {
 		OnDomReady:         func(ctx context.Context) { blockNewWindows(ctx); windowplace.PlaceWindow(ctx) },
 		OnBeforeClose:      app.beforeClose,
 		OnShutdown:         app.closed,
-		DragAndDrop:        &wailsoptions.DragAndDrop{EnableFileDrop: true, DisableWebViewDrop: true},
+		DragAndDrop:        drops,
 		SingleInstanceLock: single,
 		Bind:               []any{app},
 		Linux:              &linux.Options{Icon: appIcon, ProgramName: "nxpress"},

@@ -59,7 +59,7 @@ jobs:
           echo "set man-db/auto-update false" | sudo debconf-communicate
           sudo dpkg-reconfigure man-db
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev xvfb imagemagick dbus-x11 desktop-file-utils
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev xvfb imagemagick dbus-x11 desktop-file-utils xdotool python3-gi gir1.2-gtk-3.0
 
       # the version tag, or "dev-" and the commit
       - name: Version
@@ -231,6 +231,11 @@ jobs:
       # the window opens, and is still open after a while: a screenshot of it is kept
       - name: Open the window
         run: bash .github/scripts/open_window.sh "${{ matrix.name }}"
+
+      # files dragged from another window and dropped on NXPress are in its list
+      - name: Drop files on the window
+        if: runner.os == 'Linux'
+        run: bash .github/scripts/drop_files.sh "${{ matrix.name }}"
 
       - name: Keep the screenshot
         if: always()

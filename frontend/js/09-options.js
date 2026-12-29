@@ -566,7 +566,7 @@ function listen() {
     openDialog(dialog);
     $("close-no").focus();
   });
-  events.OnFileDrop((x, y, paths) => { if (!state.busy) refill(paths, false); }, true);
+  takeDrops(events, takesDrops, paths => refill(paths, false));
 }
 
 /// the log of the works (#69): each work is kept as it ends, by NXPress in the folder of its

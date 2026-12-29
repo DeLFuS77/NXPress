@@ -145,10 +145,9 @@ dialog.update-dialog { max-width: 560px; }
 .update-dialog .dialog-actions { align-items: center; }
 .update-hint { flex: 1; font-size: 12px; color: var(--muted); }
 .toolbar { display: flex; gap: 8px; align-items: center; padding: 12px 24px 0; }
-#drop { flex: 1; overflow: auto; margin: 12px 24px; border: 1.5px dashed var(--line); border-radius: 12px; background: var(--panel); --wails-drop-target: drop; transition: border-color .15s, background .15s; }
+#drop { flex: 1; overflow: auto; margin: 12px 24px; border: 1.5px dashed var(--line); border-radius: 12px; background: var(--panel); }
 /* with files in it, the list is a plain surface: the dashes only invite a drop */
 #drop.filled { border: 1px solid var(--line); border-radius: var(--radius); }
-#drop.wails-drop-target-active { border-color: var(--accent); background: var(--accent-soft); }
 #empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 24px; }
 .empty-icon { width: 56px; height: 56px; margin-bottom: 4px; }
 .empty-icon path { fill: none; stroke: var(--muted); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
@@ -434,7 +433,7 @@ table.grid .game.refill { transition: none; }
 .saving.shrink { animation: shrink 1.2s cubic-bezier(.2, .8, .2, 1) var(--since, 0ms) both; }
 
 /* 2: the drop over the whole window, and covers that load */
-#drop-overlay { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 70%, transparent); backdrop-filter: blur(3px); --wails-drop-target: drop; }
+#drop-overlay { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 70%, transparent); backdrop-filter: blur(3px); }
 .drop-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 32px 48px; border: 2px dashed var(--accent); border-radius: 16px; background: var(--panel); font-size: 18px; pointer-events: none; }
 .drop-icon { width: 48px; height: 48px; fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; animation: lift .7s ease-in-out infinite; }
 @keyframes shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
@@ -755,7 +754,6 @@ tr.ended-ok .badge, tr.ended-failed .badge, tr.ended-skipped .badge, tr.ended-mo
 /* work in progress moves: the bar of a file at work and the bar of the whole list */
 td.state .bar div, td.state .seg div, .busy .bar.total div { background-image: linear-gradient(135deg, rgba(255, 255, 255, .22) 25%, transparent 25%, transparent 50%, rgba(255, 255, 255, .22) 50%, rgba(255, 255, 255, .22) 75%, transparent 75%); background-size: 24px 24px; animation: stripes .8s linear infinite; }
 .actions.glow { animation: glow 1.6s ease-out; }
-#drop.wails-drop-target-active .empty-icon { animation: lift .7s ease-in-out infinite; }
 dialog[open] { animation: dialog-in .18s ease-out; }
 button:active:not(:disabled) { transform: scale(.97); }
 button { transition: background .12s, border-color .12s, transform .08s; }
