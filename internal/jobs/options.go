@@ -932,10 +932,10 @@ Usage: nxpress [options] file or folder...
                       so update alone is enough to have the game as it plays. What is left
                       out is not read, but the game has to be among the files given
   --extract-merged    with --extract, everything in one folder, base: the game as its update
-                      leaves it, written once, with the files of its DLC. A DLC that holds a
-                      file of the same name as one there, with other data, goes whole in its
-                      own folder and the info.txt tells it. --nup cannot tell the game, its
-                      update and its DLC apart again in that folder
+                      leaves it, written once, with the files of its DLC. A file of a DLC
+                      with the name of one there and other data goes apart, in not_merged,
+                      and the info.txt lists it. --nup cannot tell the game, its update and
+                      its DLC apart again in that folder, and leaves not_merged out
 
 Multi-title files (SuperNSP) compress like any other file. --long, the long distance
 mode of nsz, is the default. Its options --keep, --fix-padding, --alwaysParseCnmt,

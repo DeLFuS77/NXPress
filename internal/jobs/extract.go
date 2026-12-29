@@ -81,10 +81,10 @@ type extractedTitle struct {
 	size   int64
 	// not chosen: the info.txt tells it is not in the folder
 	left bool
-	// merged: the game, whose files its update holds as it leaves them; and the file of a DLC that
-	// kept it in a folder of its own ("" when it was merged)
+	// merged: the game, whose files its update holds as it leaves them; and the files of a DLC that
+	// could not be merged, by their path in it
 	within bool
-	clash  string
+	apart  []string
 }
 
 func extractGame(ctx context.Context, o Options, files []string, next string, out Output) (output string, note string, err error) {
@@ -177,7 +177,7 @@ func extractGame(ctx context.Context, o Options, files []string, next string, ou
 	if err := system.RenameDone(written, name); err != nil {
 		return "", "", err
 	}
-	total, contents, dlcs, apart := int64(0), []string{}, 0, 0
+	total, contents, dlcs, apart, split := int64(0), []string{}, 0, 0, 0
 	for _, file := range planned {
 		total += file.file.Size
 	}
@@ -189,8 +189,9 @@ func extractGame(ctx context.Context, o Options, files []string, next string, ou
 			contents = append(contents, fmt.Sprintf("its update v%d", title.version))
 		default:
 			dlcs++
-			if title.clash != "" {
-				apart++
+			if len(title.apart) > 0 {
+				apart += len(title.apart)
+				split++
 			}
 		}
 	}
@@ -204,7 +205,11 @@ func extractGame(ctx context.Context, o Options, files []string, next string, ou
 		notes = append(notes, "not merged: the game has no update here to merge its DLC into")
 	}
 	if apart > 0 {
-		notes = append(notes, count(apart, "DLC in a folder of its own: it holds a file", "DLC in folders of their own: they hold files")+" of the same name as a merged one, with other data")
+		of := "the DLC"
+		if split > 1 {
+			of = fmt.Sprintf("%d DLC", split)
+		}
+		notes = append(notes, count(apart, "file", "files")+" of "+of+" in "+notMergedFolder+": there is another of the same name, with other data")
 	}
 	if game.Sparse && !parts.NoUpdate {
 		notes = append(notes, "the game uses sparse storage: its update holds the whole game, as it plays it")
@@ -470,10 +475,15 @@ func extractedInfo(read []*switchfs.ContentMetaAttributes, titles []extractedTit
 			continue
 		}
 		line("build_id", title.build)
-		if title.files > 0 {
+		if title.files > len(title.apart) {
 			line("folder", title.folder)
 		}
-		line("not_merged_for", oneLine(title.clash))
+		if len(title.apart) > 0 {
+			line("not_merged_folder", title.apartFolder())
+		}
+		for i, name := range title.apart {
+			line(fmt.Sprintf("not_merged_%d", i+1), oneLine(name))
+		}
 		// merged, the files of the game are told with its update
 		if !title.within {
 			line("files", fmt.Sprint(title.files))
