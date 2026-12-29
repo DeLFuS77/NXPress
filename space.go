@@ -68,8 +68,9 @@ func spaceShort(request Request, free func(string) (int64, error)) []space.Short
 }
 
 // extractSpace weighs what the games of Extract take: the content of their files, and the RomFS of
-// the game once more with an update, whose RomFS is written whole. An NSZ or XCZ is read
-// through the NSP or XCI it holds, written beside the new folder, which goes once its game is done.
+// the game once more with an update, whose RomFS is written whole (see jobs.ExtractWeight, which
+// follows what was chosen). An NSZ or XCZ is read through the NSP or XCI it holds, written beside
+// the new folder, which goes once its game is done.
 func extractSpace(request Request) []space.File {
 	left := map[string]bool{}
 	for _, id := range request.SkipGames {
@@ -86,9 +87,14 @@ func extractSpace(request Request) []space.File {
 		if request.Output != "" {
 			folder = request.Output
 		}
-		update, _, _ := jobs.EmuContents(groups[id])
+		times := jobs.ExtractWeight(groups[id], request.ExtractParts)
 		written, through := int64(0), int64(0)
 		for i, path := range groups[id] {
+			// nothing chosen of the game; or of the file, which is not read then, unless it is the
+			// one of the game, the first
+			if times == nil || times[i] == 0 && i > 0 {
+				continue
+			}
 			size, ok := space.OriginalSize(path)
 			if !ok {
 				continue
@@ -96,14 +102,13 @@ func extractSpace(request Request) []space.File {
 			if facts, err := switchfs.DescribeFile(path); err == nil {
 				size = max(size, facts.DecompressedSize)
 			}
-			written += size
-			// the game is the first of its files
-			if i == 0 && update > 0 {
-				written += size
-			}
+			written += size * int64(times[i])
 			if ext := strings.ToLower(filepath.Ext(path)); ext == ".nsz" || ext == ".xcz" {
 				through += size
 			}
+		}
+		if times == nil {
+			continue
 		}
 		drive := space.VolumeOf(folder)
 		files = append(files, space.File{Folder: folder, Drive: drive, Size: written, Most: written})

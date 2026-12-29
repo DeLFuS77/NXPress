@@ -760,6 +760,8 @@ type PackGame struct {
 	Update int `json:"update"`
 	Dlcs   int `json:"dlcs"`
 	Titles int `json:"titles"`
+	// the title IDs of its DLC, to choose the ones extracted
+	DlcIDs []string `json:"dlcIds"`
 }
 
 // PackPlan tells the packs by game the files would make: the files of each game, and the pack
@@ -795,10 +797,11 @@ func (a *App) PackPlan(files []string, origins []string, output string, template
 }
 
 // ExtractPlan tells the games Extract would write a folder of, as PackPlan does: Packed is the
-// folder there already under the name one would get, which the work leaves as it is.
-func (a *App) ExtractPlan(files []string, origins []string, output string, template string) []PackGame {
+// folder there already under the name one would get with what is chosen (parts), which the work
+// leaves as it is.
+func (a *App) ExtractPlan(files []string, origins []string, output string, template string, parts jobs.ExtractParts) []PackGame {
 	return gamePlan(files, origins, output, func(o jobs.Options, _ uint64, files []string, next string) string {
-		o.PackName = template
+		o.PackName, o.ExtractParts = template, parts
 		return jobs.ExtractedAlready(o, files, next)
 	})
 }
@@ -820,6 +823,7 @@ func gamePlan(files []string, origins []string, output string, made func(o jobs.
 			game.Name = filepath.Base(groups[id][0])
 		}
 		game.Update, game.Dlcs, game.Titles = jobs.EmuContents(groups[id])
+		game.DlcIDs = jobs.GameDlc(groups[id])
 		if there := made(o, id, groups[id], jobs.PackFolder(groups[id], sources, folders)); there != "" {
 			game.Packed = filepath.Base(there)
 		}
@@ -956,6 +960,8 @@ type Request struct {
 	BiggestFirst bool `json:"biggestFirst"`
 	// Extract: the name of the folder of each game
 	ExtractTemplate string `json:"extractTemplate"`
+	// what of each game is extracted, and whether all of it goes in one folder
+	ExtractParts jobs.ExtractParts `json:"extractParts"`
 }
 
 // requestOptions are the options of the work the page asks for, before they are checked.
@@ -1043,6 +1049,7 @@ func (a *App) requestOptions(request Request) jobs.Options {
 		// the originals stay, and a folder there already is never written into, whatever was
 		// chosen for the other sections
 		o.Extract, o.PackName, o.Origins = true, request.ExtractTemplate, request.Origins
+		o.ExtractParts = request.ExtractParts
 		o.RmSource, o.Overwrite, o.Par2, o.Watch = false, false, 0, false
 		o.SkipGames = skipGames(request.SkipGames)
 	case "pack":

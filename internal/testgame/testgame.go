@@ -197,23 +197,46 @@ func BuildEmptyDlc(t testing.TB, folder string) *Title {
 	return dlcBuilder().dlc(t, folder, nil)
 }
 
+// File is a file of a RomFS, by its path in it ("data/stage1.bin").
+type File struct {
+	Path string
+	Data []byte
+}
+
+// BuildDlcOf writes another DLC of the synthetic game, with the title ID and the files given, into
+// folder, named by its title ID.
+func BuildDlcOf(t testing.TB, folder string, id uint64, files ...File) *Title {
+	t.Helper()
+	held := []romfsFile{}
+	for _, file := range files {
+		held = append(held, romfsFile{file.Path, file.Data})
+	}
+	b := &builder{keys: NewKeys(), r: rand.New(rand.NewPCG(id, 4))}
+	return b.dlcNamed(t, filepath.Join(folder, fmt.Sprintf("dlc-%016x.nsp", id)), id, held)
+}
+
 func dlcBuilder() *builder {
 	return &builder{keys: NewKeys(), r: rand.New(rand.NewPCG(0x646c63, 3))}
 }
 
 func (b *builder) dlc(t testing.TB, folder string, files []romfsFile) *Title {
 	t.Helper()
+	return b.dlcNamed(t, filepath.Join(folder, "dlc.nsp"), DlcID, files)
+}
+
+func (b *builder) dlcNamed(t testing.TB, path string, id uint64, files []romfsFile) *Title {
+	t.Helper()
 	romfs := buildRomfs(files)
 	titleKey := make([]byte, 16)
 	fill(b.r, titleKey)
 	rights := make([]byte, 16)
-	binary.BigEndian.PutUint64(rights, DlcID)
+	binary.BigEndian.PutUint64(rights, id)
 	rights[15] = UpdateGeneration + 1
-	dlc := &Title{TitleID: DlcID, Version: DlcVersion, Romfs: filesOf(files), RomfsImage: romfs, Rights: hex.EncodeToString(rights)}
-	data, _ := b.nca(ncaSpec{contentType: 5, titleID: DlcID, generation: UpdateGeneration, rights: rights, titleKey: titleKey, first: 0x4000, sections: []ncaSection{
+	dlc := &Title{TitleID: id, Version: DlcVersion, Romfs: filesOf(files), RomfsImage: romfs, Rights: hex.EncodeToString(rights)}
+	data, _ := b.nca(ncaSpec{contentType: 5, titleID: id, generation: UpdateGeneration, rights: rights, titleKey: titleKey, first: 0x4000, sections: []ncaSection{
 		b.romfsSection(romfs),
 	}})
-	b.title(t, dlc, filepath.Join(folder, "dlc.nsp"), 0x82, dlcExtended(), []content{{data, 2}}, UpdateGeneration, &ticketOf{rights: rights, titleKey: titleKey})
+	b.title(t, dlc, path, 0x82, dlcExtended(), []content{{data, 2}}, UpdateGeneration, &ticketOf{rights: rights, titleKey: titleKey})
 	return dlc
 }
 

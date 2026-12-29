@@ -650,6 +650,12 @@ func packGame(ctx context.Context, o Options, files []string, template string, n
 // packName is the name of the pack of the files of a game: by the newest version of each
 // title they hold and its size, in next (see packFolder) or in the output folder.
 func packName(o Options, files []string, template string, extension string, size int64, next string) (string, error) {
+	return packNameOf(o, files, template, extension, size, next, nil)
+}
+
+// packNameOf is packName for some of the titles of the files, the ones takes tells (all without
+// it): the name and the title ID are always the ones of the game.
+func packNameOf(o Options, files []string, template string, extension string, size int64, next string, takes func(title *switchfs.ContentMetaAttributes) bool) (string, error) {
 	titles := []*switchfs.ContentMetaAttributes{}
 	newest := map[string]*switchfs.ContentMetaAttributes{}
 	for _, file := range files {
@@ -658,15 +664,26 @@ func packName(o Options, files []string, template string, extension string, size
 			return "", err
 		}
 		for _, title := range read {
+			if takes != nil && title.Type != "BASE" && !takes(title) {
+				continue
+			}
 			if kept, ok := newest[strings.ToLower(title.TitleId)]; !ok || title.Version > kept.Version {
 				newest[strings.ToLower(title.TitleId)] = title
 			}
 		}
 	}
+	noGame := false
 	for _, title := range newest {
 		titles = append(titles, title)
+		noGame = noGame || takes != nil && title.Type == "BASE" && !takes(title)
+	}
+	if len(titles) == 0 {
+		return "", errors.New("it holds no title")
 	}
 	title := describeTitles(titles)
+	if noGame {
+		title.Bases = 0
+	}
 	title.Size = size
 	return target(o, filepath.Join(next, strings.TrimSuffix(NewName(files[0], title, template), filepath.Ext(files[0]))+extension))
 }

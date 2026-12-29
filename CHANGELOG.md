@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.48
+
+### New
+
+- Extract takes only what is chosen (the game, its update, all or some of its DLC), each in its folder or everything in one: `--extract-only` and `--extract-merged`. Thanks to Gen0ne for the idea (#189)
+
 ## 1.7.47
 
 ### Improvements

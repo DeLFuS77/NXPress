@@ -297,6 +297,8 @@ function askDLC(ids) {
   app().PublishedDLC(ids).then(found => {
     for (const id of ids) state.dlc.set(id, found[id] || null);
     warnSoon();
+    // the boxes of the DLC of Extract take their names
+    if (state.mode === "extract" && state.dlcOpen) drawPlan();
   }).catch(() => { for (const id of ids) state.dlc.delete(id); });
 }
 // the name of a DLC without the name of its game before it, as titledb writes many of them

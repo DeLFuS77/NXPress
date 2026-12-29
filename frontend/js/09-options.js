@@ -56,7 +56,7 @@ function settings() {
     overwrite: $("overwrite").checked, removeSource: $("remove").checked, removeDumps: $("remove-dumps").checked, output: state.output, dat: state.dat, verifyLevel: state.verifyLevel,
     nupRawBig: $("nup-raw-big").checked, packNx: state.packFormat === "nx",
     watch: $("watch").checked, noCache: $("no-cache").checked, template: state.template, keepNamed: $("keep-named").checked,
-    packGames: $("pack-games").checked, packEmu: $("pack-emu").checked, packTemplate: state.packTemplate, extractTemplate: state.extractTemplate,
+    packGames: $("pack-games").checked, packEmu: $("pack-emu").checked, packTemplate: state.packTemplate, extractTemplate: state.extractTemplate, extractParts: extractParts(),
     // Convert: NSP and NSZ into game cards instead of game cards into NSP and NSZ (#127)
     toCard: $("convert-to-card").checked,
     lowPriority: $("low-priority").checked,
@@ -218,6 +218,7 @@ async function start(mode, extra) {
     files = files.filter(path => !offOf(mode).has(path));
     if (!files.length) { setStatus({ key: "pickNone" }); return; }
   }
+  if (mode === "extract" && !$("extract-none").hidden) { setStatus({ key: "extractNone" }); return; }
   // origins: the folders dropped or chosen, which a pack of their files goes next to (#45)
   // the image chosen in Combine for each dump folder, which its NUP takes instead of titledb's
   const nupIcons = {};

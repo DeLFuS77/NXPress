@@ -63,6 +63,9 @@ type Options struct {
 	// --extract: the ExeFS and the RomFS of each game given, of its newest update and of its DLC
 	// in a folder of its own
 	Extract bool
+	// --extract-only and --extract-merged: what of each game is extracted, and all of it in one
+	// folder
+	ExtractParts ExtractParts
 	// --nup: each dump folder given (base, updates and dlc, as OunceCake writes them) packed into
 	// a NUP, next to it or in -o
 	Nup bool
@@ -202,7 +205,7 @@ var optionNames = []optionName{
 	{"--convert", 0, false, false}, {"--to-xci", 0, false, false}, {"--recompress", 0, false, false}, {"--trim", 0, false, false},
 	{"--fat32", 0, false, false}, {"--rename", 0, true, false}, {"--keep-named", 0, false, false},
 	{"--split", 0, false, false}, {"--pack", 0, true, false}, {"--pack-games", 0, false, false},
-	{"--pack-one", 0, false, false}, {"--pack-nup", 0, false, false}, {"--pack-nx", 0, false, false}, {"--optimize", 0, false, false}, {"--rebuild", 0, false, false}, {"--extract", 0, false, false}, {"--pack-name", 0, true, false}, {"--nup", 0, false, false}, {"--to-nx", 0, false, false}, {"--fix-nup-meta", 0, false, false},
+	{"--pack-one", 0, false, false}, {"--pack-nup", 0, false, false}, {"--pack-nx", 0, false, false}, {"--optimize", 0, false, false}, {"--rebuild", 0, false, false}, {"--extract", 0, false, false}, {"--extract-only", 0, true, false}, {"--extract-merged", 0, false, false}, {"--pack-name", 0, true, false}, {"--nup", 0, false, false}, {"--to-nx", 0, false, false}, {"--fix-nup-meta", 0, false, false},
 	{"--fix-nup-icon", 0, false, false}, {"--nup-icon", 0, true, false}, {"--no-nup-icon", 0, false, false},
 	// the ones of nsz that NXPress accepts and has no use for
 	{"--long", 'L', false, true}, {"--keep", 'K', false, true}, {"--fix-padding", 'F', false, true},
@@ -431,6 +434,8 @@ func (o *Options) flag(option optionName) {
 		o.Rebuild = true
 	case "--extract":
 		o.Extract = true
+	case "--extract-merged":
+		o.ExtractParts.Merged = true
 	case "--nup":
 		o.Nup = true
 	case "--to-nx":
@@ -507,6 +512,8 @@ func (o *Options) set(option optionName, told string, value string, hasValue boo
 		o.Template = value
 	case "--pack":
 		o.Pack = value
+	case "--extract-only":
+		return o.ExtractParts.only(value)
 	case "--pack-name":
 		o.PackName = value
 	case "--nup-icon":
@@ -576,6 +583,11 @@ func (o *Options) Check() error {
 	if o.Extract && o.RmSource {
 		return errors.New("--rm-source does not go with --extract: the folder of a game does not make its NSP or XCI again")
 	}
+	if o.Extract {
+		if err := o.ExtractParts.check(); err != nil {
+			return err
+		}
+	}
 	// the originals are what a game is optimized again from, with a newer update
 	if o.Optimize && o.RmSource {
 		return errors.New("--rm-source does not go with --optimize: keep the game and its update, an optimized game is optimized again from them when a newer update comes")
@@ -615,6 +627,12 @@ func (o *Options) Check() error {
 	}
 	if o.PackName != "" && !o.PackGames && !o.PackOne && !o.PackEmu && !o.Optimize && !o.Extract {
 		o.Notes = append(o.Notes, "--pack-name has no effect without --pack-games, --pack-one, --pack-nup, --pack-nx, --optimize or --extract")
+	}
+	if !o.ExtractParts.all() && !o.Extract {
+		o.Notes = append(o.Notes, "--extract-only has no effect without --extract")
+	}
+	if o.ExtractParts.Merged && !o.Extract {
+		o.Notes = append(o.Notes, "--extract-merged has no effect without --extract")
 	}
 	if o.Par2 > 0 && !recoveryActions[o.Action()] {
 		o.Notes = append(o.Notes, "--par2 has no effect without a work that writes new files")
@@ -908,6 +926,16 @@ Usage: nxpress [options] file or folder...
                       first. --nup makes a NUP of the folder again. A folder there already is
                       left as it is. Named by --pack-name (default
                       "{name} [{id}][v{version}]")
+  --extract-only L    with --extract, only what the list names, separated by commas: game,
+                      update, dlc, or the title ID of a DLC to take that one alone (as in
+                      update,0100000000011001). The update holds the files of the game too,
+                      so update alone is enough to have the game as it plays. What is left
+                      out is not read, but the game has to be among the files given
+  --extract-merged    with --extract, everything in one folder, base: the game as its update
+                      leaves it, written once, with the files of its DLC. A DLC that holds a
+                      file of the same name as one there, with other data, goes whole in its
+                      own folder and the info.txt tells it. --nup cannot tell the game, its
+                      update and its DLC apart again in that folder
 
 Multi-title files (SuperNSP) compress like any other file. --long, the long distance
 mode of nsz, is the default. Its options --keep, --fix-padding, --alwaysParseCnmt,

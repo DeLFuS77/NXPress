@@ -124,6 +124,7 @@ nxpress --nup "Game dump"           pack a dump folder (base, updates, dlc) into
 nxpress --pack-nup games            one NUP per game of NSP/XCI files: the game, its newest update and its DLC (needs prod.keys)
 nxpress --pack-nx games             the same, as one .nx per game
 nxpress --extract games             a folder per game with the files of the game, its newest update and its DLC (needs prod.keys)
+nxpress --extract --extract-only update --extract-merged games   the game as its update leaves it, in one folder
 nxpress -D game.nup                 turn a NUP back into a folder, each file checked by its SHA-256
 nxpress --to-nx game.nup            pack a NUP or a dump folder into a .nx (NXFormat) next to it
 nxpress --nup game.nx               pack a .nx into a NUP next to it
@@ -153,6 +154,19 @@ Game [0100000000010000][v65536]
 ```
 
 Each NCA is checked by its hash before, the originals stay, and a folder there already is never written into. It is the layout of a dump folder, so Combine makes a NUP or a .nx of it again. A game of more than one program is not extracted, and an update or a DLC needs its game among the files.
+
+What is extracted can be chosen: the game, its update and its DLC, all of them or some (`--extract-only game,update,dlc`, or the title ID of a DLC). The RomFS of the update already holds the files of the game, so the update alone writes about half. What is left out is not read, and `info.txt` tells it with `extracted = no`. The name of the folder does not tell the choice: to extract a game twice, give the second folder another name (`--pack-name`).
+
+Everything can also go in one folder (`--extract-merged`): the game as its update leaves it, written once, with the files of its DLC.
+
+```
+Game [0100000000010000][v65536]
+├─ info.txt
+├─ base/exefs, base/romfs            the game, its update and its DLC
+└─ dlc/0100000000011002/0/base/romfs a DLC that could not be merged
+```
+
+A DLC that holds a file of the same name as one already there, with other data, is never written over it: it goes whole in its own folder, and `info.txt` tells the file (`not_merged_for`). Combine makes a NUP or a .nx only of what was extracted, and it cannot tell the game, its update and its DLC apart again in a merged folder.
 
 ## NUP files
 

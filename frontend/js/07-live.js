@@ -411,6 +411,7 @@ function render() {
   $("pack-template-title").textContent = t(onlyDumps() || packEmu() ? (packNx() ? "nxTemplate" : "nupTemplate") : $("pack-games").checked ? "packTemplate" : "packOneName");
   $("pack-games-fields").hidden = !($("pack-games").checked || $("pack-emu").checked) || onlyDumps();
   for (const field of [$("template"), $("pack-template"), $("extract-template")]) if (field.offsetParent) fitTemplate(field);
+  paintExtract();
   $("dat").textContent = state.dat ? ltr(state.dat) : t("noDat");
   $("dat").title = state.dat;
   $("dat").classList.toggle("empty", !state.dat);

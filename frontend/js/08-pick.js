@@ -357,8 +357,8 @@ function paint(row) {
   // from showing it right goes on a line of its own, in orange: the note stays grey, as the file
   // is whole
   row.tr.querySelector(".emu-warn")?.remove();
-  if (row.status === "ok" && isNup(row.item.path)) {
-    const [kept, warn] = splitEmulators(row.note);
+  if (row.status === "ok" && (isNup(row.item.path) || row.mode === "extract")) {
+    const [kept, warn] = (isNup(row.item.path) ? splitEmulators : splitClash)(row.note);
     if (warn) {
       note.textContent = noteText(kept);
       const line = document.createElement("div");
@@ -428,6 +428,78 @@ function rowOf(file) {
 // the games left out by hand in the section shown: Combine and Extract keep their own choice
 const skipOf = (mode = state.mode) => state.skipGames[mode] || (state.skipGames[mode] = new Set());
 
+// what Extract takes of the games (#189): the boxes of its section, the DLC left out one by one, and
+// whether it all goes in one folder, which needs the game or its update to put the DLC with
+function extractParts() {
+  const [noGame, noUpdate, noDlc] = ["extract-game", "extract-update", "extract-dlc"].map(id => !$(id).checked);
+  return { noGame, noUpdate, noDlc, leftDlc: [...state.leftDlc], merged: state.extractMerged && !(noGame && noUpdate) };
+}
+// the section says what the choice makes: which folders, and what Combine then makes of them
+function paintExtract() {
+  const parts = extractParts();
+  const alone = parts.noGame && parts.noUpdate, none = alone && parts.noDlc;
+  $("extract-none").hidden = !none;
+  for (const button of document.querySelectorAll("[data-extract-merged]")) {
+    const merged = button.dataset.extractMerged === "yes";
+    button.classList.toggle("on", merged === parts.merged);
+    button.setAttribute("aria-checked", merged === parts.merged);
+    button.disabled = merged && alone;
+  }
+  $("extract-folders-hint").textContent = t(alone ? "extractMergedNeeds" : parts.merged ? "extractMergedHint" : "extractSeparateHint");
+  const left = parts.noGame || parts.noUpdate || parts.noDlc || state.extractGames.some(game => (game.dlcIds || []).some(id => state.leftDlc.has(id)));
+  $("extract-combine-warning").hidden = none || !parts.merged && !left;
+  $("extract-combine-warning").textContent = t(parts.merged ? "extractMergedWarning" : "extractPartsWarning");
+}
+// what is taken of a game of Extract, in its row: the game, its update and its DLC, crossed out
+// when they are left out. The one of its DLC opens a box for each of them. False when nothing of
+// the game is taken
+function extractPills(game, item, pill) {
+  const parts = extractParts();
+  const left = (game.dlcIds || []).filter(id => state.leftDlc.has(id)).length, taken = parts.noDlc ? 0 : game.dlcs - left;
+  pill(t("planGame"), "game").classList.toggle("out", parts.noGame);
+  if (game.update) pill(t("planUpdate")(game.update), "update").classList.toggle("out", parts.noUpdate);
+  if (!game.dlcs) return !(parts.noGame && (parts.noUpdate || !game.update));
+  const tell = left && !parts.noDlc ? t("planDlcOf")(taken, game.dlcs) : t("planDlc")(game.dlcs);
+  const dlc = pill(tell, "dlc", parts.noDlc ? "span" : "button");
+  dlc.classList.toggle("out", !taken);
+  if (!parts.noDlc) {
+    const open = state.dlcOpen === game.id;
+    dlc.type = "button";
+    dlc.dataset.key = game.id;
+    dlc.setAttribute("aria-expanded", open);
+    dlc.onclick = event => { event.preventDefault(); state.dlcOpen = open ? "" : game.id; drawPlan(); };
+    if (open) item.append(dlcBoxes(game));
+  }
+  return !(parts.noGame && (parts.noUpdate || !game.update) && !taken);
+}
+// a box for each DLC of a game, by its name when it is known; with many, one for all of them first
+function dlcBoxes(game) {
+  const list = document.createElement("div");
+  list.className = "plan-dlc";
+  const known = state.dlc.get(game.id);
+  const names = new Map(known ? [...known.out, ...(known.soon || [])].map(dlc => [dlc.id, dlc]) : []);
+  const box = (key, text, checked, change) => {
+    const label = document.createElement("label");
+    label.className = "check";
+    label.innerHTML = `<input type="checkbox"><span></span>`;
+    label.lastChild.textContent = text;
+    Object.assign(label.firstChild, { checked, onchange: event => { change(event.target.checked); drawPlan(); render(); previewPacks(); } });
+    label.firstChild.dataset.key = key;
+    list.append(label);
+    return label.firstChild;
+  };
+  const choose = (ids, on) => { for (const id of ids) if (on) state.leftDlc.delete(id); else state.leftDlc.add(id); };
+  if (game.dlcIds.length > 5) {
+    const left = game.dlcIds.filter(id => state.leftDlc.has(id)).length;
+    box(game.id + "-all", t("extractAllDlc"), !left, on => choose(game.dlcIds, on)).indeterminate = left > 0 && left < game.dlcIds.length;
+  }
+  for (const id of game.dlcIds) {
+    const row = [...state.rows.values()].find(one => one.game && one.game.type === "DLC" && one.game.titles === 1 && one.game.titleId.toUpperCase() === id);
+    box(id, dlcName(names.get(id) || { id, name: row && row.game.name }, game), !state.leftDlc.has(id), on => choose([id], on));
+  }
+  return list;
+}
+
 // the packs by game the list would make, before they are made: each game with a box to leave it
 // out; a game packed before where its pack would go, and a game of one file, are left out. In
 // Extract, the folders by game: one there already, and a game that is not in the list, are too
@@ -436,9 +508,7 @@ function previewPacks() {
   clearTimeout(packTimer);
   packTimer = setTimeout(async () => {
     const extracts = state.mode === "extract";
-    const list = $(extracts ? "extract-plan" : "pack-plan");
     if (state.mode !== "pack" && !extracts) return;
-    const left = skipOf();
     // the NUP of each dump folder is named by the same template as the packs of each game, and by
     // it with dump folders only; with one file of the others, by the name of its game
     const dumps = state.items.filter(item => item.dump).map(item => item.path);
@@ -452,45 +522,70 @@ function previewPacks() {
     if (!extracts && (!($("pack-games").checked || $("pack-emu").checked) || onlyDumps())) return;
     const emu = !extracts && packEmu();
     const paths = pickedItems().map(item => item.path);
-    const ask = extracts ? () => app().ExtractPlan(paths, state.sources, state.output, state.extractTemplate) : () => app().PackPlan(paths, state.sources, state.output, state.packTemplate);
+    const ask = extracts ? () => app().ExtractPlan(paths, state.sources, state.output, state.extractTemplate, extractParts()) : () => app().PackPlan(paths, state.sources, state.output, state.packTemplate);
     const plan = paths.length && state.keys ? await ask() || [] : [];
-    list.innerHTML = "";
-    $(extracts ? "extract-plan-empty" : "pack-plan-empty").hidden = plan.length > 0;
-    plan.forEach((game, i) => {
-      const item = document.createElement("li");
-      item.style.animationDelay = Math.min(i, 12) * 25 + "ms";
-      // a game alone makes its NUP too; a SuperNSP needs two files
-      const alone = !emu && !extracts && game.files.length < 2;
-      // the update and the DLC are extracted with their game, which has to be in the list
-      const gameless = extracts && game.titles === game.dlcs + (game.update ? 1 : 0);
-      const blocked = alone || gameless || (!emu && !!game.packed && (extracts || !$("overwrite").checked));
-      item.innerHTML = `<label class="check"><input type="checkbox"><span><b></b><small></small></span></label>`;
-      const box = item.querySelector("input");
-      box.checked = !blocked && !left.has(game.id);
-      box.disabled = blocked;
-      box.onchange = () => { if (box.checked) left.delete(game.id); else left.add(game.id); item.classList.toggle("off", !box.checked); };
-      item.classList.toggle("off", !box.checked);
-      item.querySelector("b").textContent = game.name;
-      item.querySelector("small").textContent = gameless ? t("warnNoGame") : game.packed ? t(extracts ? "extractThere" : "packPlanPacked")(game.packed) : alone ? t("packPlanOne") : t("packPlanFiles")(game.files.length);
-      if (emu || extracts && !blocked) {
-        // what its NUP or its folder holds, and when nx2-flow does not open it (more than 64 titles)
-        const small = item.querySelector("small");
-        small.textContent = "";
-        const pills = document.createElement("span");
-        pills.className = "pills";
-        const pill = (text, kind) => { const p = document.createElement("span"); p.className = "pill " + kind; p.textContent = text; pills.append(p); };
+    if (extracts) { state.extractGames = plan; paintExtract(); }
+    paintPlan(plan, extracts, emu);
+  }, 300);
+}
+// the games of Extract drawn again as soon as something of their choice changes, without asking for them
+const drawPlan = () => paintPlan(state.extractGames, true, false);
+function paintPlan(plan, extracts, emu) {
+  const list = $(extracts ? "extract-plan" : "pack-plan");
+  const left = skipOf();
+  // the same games drawn again stay still, and the box or the button pressed keeps the focus
+  list.classList.toggle("still", extracts && [...list.children].map(item => item.dataset.id).join() === plan.map(game => game.id).join());
+  const focus = list.contains(document.activeElement) ? document.activeElement.dataset.key : "";
+  const scrolled = list.querySelector(".plan-dlc")?.scrollTop || 0;
+  list.innerHTML = "";
+  $(extracts ? "extract-plan-empty" : "pack-plan-empty").hidden = plan.length > 0;
+  plan.forEach((game, i) => {
+    const item = document.createElement("li");
+    item.style.animationDelay = Math.min(i, 12) * 25 + "ms";
+    item.dataset.id = game.id;
+    // a game alone makes its NUP too; a SuperNSP needs two files
+    const alone = !emu && !extracts && game.files.length < 2;
+    // the update and the DLC are extracted with their game, which has to be in the list
+    const gameless = extracts && game.titles === game.dlcs + (game.update ? 1 : 0);
+    const blocked = alone || gameless || (!emu && !!game.packed && (extracts || !$("overwrite").checked));
+    item.innerHTML = `<label class="check"><input type="checkbox"><span><b></b><small></small></span></label>`;
+    const box = item.querySelector("input");
+    box.checked = !blocked && !left.has(game.id);
+    box.disabled = blocked;
+    box.onchange = () => { if (box.checked) left.delete(game.id); else left.add(game.id); item.classList.toggle("off", !box.checked); };
+    item.classList.toggle("off", !box.checked);
+    item.querySelector("b").textContent = game.name;
+    item.querySelector("small").textContent = gameless ? t("warnNoGame") : game.packed ? t(extracts ? "extractThere" : "packPlanPacked")(game.packed) : alone ? t("packPlanOne") : t("packPlanFiles")(game.files.length);
+    if (emu || extracts && !blocked) {
+      // what its NUP or its folder holds, and when nx2-flow does not open it (more than 64 titles)
+      const small = item.querySelector("small");
+      small.textContent = "";
+      const pills = document.createElement("span");
+      pills.className = "pills";
+      const pill = (text, kind, tag = "span") => { const p = document.createElement(tag); p.className = "pill " + kind; p.textContent = text; pills.append(p); return p; };
+      if (extracts) {
+        // a game with nothing ticked is left out, and says so
+        if (!extractPills(game, item, pill)) {
+          box.checked = false;
+          box.disabled = true;
+          item.classList.add("off");
+          pills.append(Object.assign(document.createElement("span"), { textContent: t("extractNothing") }));
+        }
+      } else {
         pill(t("planGame"), "game");
         if (game.update) pill(t("planUpdate")(game.update), "update");
         if (game.dlcs) pill(t("planDlc")(game.dlcs), "dlc");
-        small.append(pills);
-        if (emu && game.titles > 64) {
-          const warn = document.createElement("span");
-          warn.className = "plan-warn";
-          warn.textContent = "⚠ " + t("planNx2flow")(game.titles);
-          small.append(warn);
-        }
       }
-      list.append(item);
-    });
-  }, 300);
+      small.append(pills);
+      if (emu && game.titles > 64) {
+        const warn = document.createElement("span");
+        warn.className = "plan-warn";
+        warn.textContent = "⚠ " + t("planNx2flow")(game.titles);
+        small.append(warn);
+      }
+    }
+    list.append(item);
+  });
+  if (scrolled) { const boxes = list.querySelector(".plan-dlc"); if (boxes) boxes.scrollTop = scrolled; }
+  if (focus) [...list.querySelectorAll("[data-key]")].find(element => element.dataset.key === focus)?.focus();
 }

@@ -106,6 +106,15 @@ const noteRules = [
   [/^extracted into /, "extractedInto"],
   [/^the game(?=(?:, its update v\d+)?(?:, \d+ DLC)?: \d+ files?\b)/, "extractGame"],
   [/, its update v(\d+)(?=(?:, \d+ DLC)?: \d+ files?\b)/, "extractUpdate"],
+  // the choice of what is extracted (#189): the update without the game, one folder, and what
+  // stayed out of it
+  [/^its update v(\d+)(?=(?:, \d+ DLC)?: \d+ files?\b)/, "extractUpdateOnly"],
+  [/^nothing of it was chosen to extract$/, "extractLeftFile"],
+  [/^nothing of what was chosen to extract is in this game$/, "extractNothingOf"],
+  [/merged into one folder/g, "extractMergedNote"],
+  [/not merged: the game has no update here to merge its DLC into/g, "extractNotMerged"],
+  [/(\d+) DLC in (?:a folder of its own: it holds a file|folders of their own: they hold files) of the same name as a merged one, with other data/g, "extractClash"],
+  [/^the game uses sparse storage: its files are in its update, so extract its update too$/, "extractSparseAlone"],
   [/: (\d+) files?, (?=[\d.]+ (?:B|KB|MB|GB|TB)(?:$|; ))/, "extractFiles"],
   [/the game uses sparse storage: its update holds the whole game, as it plays it/g, "sparseWhole"],
   [/(\d+) older updates? left out: the folder holds the newest/g, "olderLeft"],
