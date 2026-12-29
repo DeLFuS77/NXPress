@@ -29,6 +29,10 @@ space saved; spacing on a 4 px grid; type at 12, 13, 14, 15, 22 px */
     color-scheme: light;
 }
 * { box-sizing: border-box; }
+/* the right click opens the menu of the system, to copy and paste, only in the text fields: elsewhere
+   it would be the one of a web page, with Reload and Print (#189) */
+:root { --default-contextmenu: hide; }
+textarea, input:not([type="checkbox"], [type="radio"], [type="range"]) { --default-contextmenu: auto; }
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
 body {

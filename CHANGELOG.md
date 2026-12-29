@@ -8,7 +8,7 @@
 
 ### Fixes
 
-- The right click in a text field, or on selected text, opens the menu to copy and paste. Thanks to Gen0ne for reporting it (#189)
+- The right click in a text field opens the menu to copy and paste. Thanks to Gen0ne for reporting it (#189)
 
 ## 1.7.47
 
