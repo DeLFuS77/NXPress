@@ -297,6 +297,8 @@ const code = source.slice(start, source.indexOf("\n}\n", start) + 3);
 const context = {};
 vm.createContext(context);
 vm.runInContext(code + "this.watchDrops = watchDrops;", context);
+const from = source.indexOf("function takeDrops(");
+vm.runInContext(from < 0 ? "" : source.slice(from, source.indexOf("\n}\n", from) + 3) + "this.takeDrops = takeDrops;", context);
 
 const problems = [];
 const listeners = () => {
@@ -304,11 +306,11 @@ const listeners = () => {
   return { addEventListener: (name, fn) => (on[name] = on[name] || []).push(fn), fire: (name, event) => (on[name] || []).forEach(fn => fn(event || {})) };
 };
 const files = { dataTransfer: { types: ["Files"], items: [1, 2] } };
-function setup(busy) {
+function setup(busy, linux) {
   const target = listeners(), layer = listeners(), events = {};
   const runtime = { EventsOn: (name, fn) => { events[name] = fn; } };
   const seen = { shown: false, count: 0 };
-  context.watchDrops(target, runtime, layer, () => busy, (show, count) => { seen.shown = show; if (show) seen.count = count; });
+  context.watchDrops(target, runtime, layer, () => busy, (show, count) => { seen.shown = show; if (show) seen.count = count; }, () => !!linux);
   return { target, layer, seen, drop: () => events["wails:file-drop"](10, 10, ["a.nsp"]) };
 }
 const want = (what, got, expected) => { if (got !== expected) problems.push(what + ": " + got + ", not " + expected); };
@@ -353,12 +355,49 @@ w = setup(false);
 w.target.fire("dragenter", { dataTransfer: { types: ["text/plain"] } });
 want("text dragged", w.seen.shown, false);
 
+// the browser of the window on Linux tells of files as a list of addresses, with no way to count
+// them; what is dragged from the page itself is no file, and on the other systems a link is not
+const addresses = { dataTransfer: { types: ["text/uri-list", "text/html"], items: [1, 2] } };
+w = setup(false, true);
+w.target.fire("dragenter", addresses);
+want("files dragged on Linux", w.seen.shown, true);
+want("how many files on Linux", w.seen.count, 0);
+w.drop();
+want("files dropped on Linux", w.seen.shown, false);
+w.target.fire("dragstart");
+w.target.fire("dragenter", addresses);
+want("a link of the page dragged on Linux", w.seen.shown, false);
+w.target.fire("dragleave");
+w.target.fire("dragend");
+w.target.fire("dragenter", addresses);
+want("files dragged on Linux after a link of the page", w.seen.shown, true);
+w = setup(false);
+w.target.fire("dragenter", addresses);
+want("a link dragged on Windows or macOS", w.seen.shown, false);
+
 // nothing dragged over the window or dropped on it is taken by its browser, files or not (#120)
 for (const types of [["Files"], ["text/uri-list"], ["text/plain"], []]) {
   for (const name of ["dragover", "drop"]) {
     let kept = false;
     w.target.fire(name, { dataTransfer: { types }, preventDefault: () => { kept = true; } });
     want(name + " of " + (types.join() || "nothing") + " kept from the browser", kept, true);
+  }
+}
+
+// the files are taken wherever they are dropped, as the layer says, which is gone by then; not
+// while the window takes none
+{
+  let taken = null, open = true, given = null;
+  const runtime = { OnFileDrop: (fn, target) => { given = { fn, target }; } };
+  if (!context.takeDrops) problems.push("no takeDrops");
+  else {
+    context.takeDrops(runtime, () => open, paths => { taken = paths; });
+    want("only over a part of the window", given.target, false);
+    given.fn(10, 10, ["a.nsp"]);
+    want("files taken", String(taken), "a.nsp");
+    taken = null; open = false;
+    given.fn(10, 10, ["b.nsp"]);
+    want("files taken while the window takes none", taken, null);
   }
 }
 

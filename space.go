@@ -68,8 +68,8 @@ func spaceShort(request Request, free func(string) (int64, error)) []space.Short
 }
 
 // extractSpace weighs what the games of Extract take: the content of their files, and the RomFS of
-// the game once more with an update, whose RomFS is written whole. An NSZ, XCI or XCZ is read
-// through an NSP beside the new folder, which goes once its game is done.
+// the game once more with an update, whose RomFS is written whole. An NSZ or XCZ is read
+// through the NSP or XCI it holds, written beside the new folder, which goes once its game is done.
 func extractSpace(request Request) []space.File {
 	left := map[string]bool{}
 	for _, id := range request.SkipGames {
@@ -101,7 +101,7 @@ func extractSpace(request Request) []space.File {
 			if i == 0 && update > 0 {
 				written += size
 			}
-			if !strings.EqualFold(filepath.Ext(path), ".nsp") {
+			if ext := strings.ToLower(filepath.Ext(path)); ext == ".nsz" || ext == ".xcz" {
 				through += size
 			}
 		}

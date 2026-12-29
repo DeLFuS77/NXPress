@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.7.47
+
+### Improvements
+
+- Extract, a NUP, a .nx and an NSP optimized for install read an XCI without writing a copy of the game first, so they take less time and free space. An XCZ writes one copy less (#189)
+
+### Fixes
+
+- On Linux, files and folders can be dropped on the window. Thanks to Gen0ne for reporting it (#189)
+- Files are taken wherever they are dropped on the window, also on the menu and the options
+
 ## 1.7.46
 
 ### New
