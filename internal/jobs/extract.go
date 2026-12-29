@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -22,7 +23,8 @@ import (
 // Extract (--extract, #189) writes the files of a game in a folder: the ExeFS and the RomFS of the
 // game, the ones of its newest update (its RomFS whole, read over the one of the game) and the
 // RomFS of each DLC. The folders are the ones of an unpacked NUP, which is a dump folder too, so
-// Combine makes a NUP or a .nx of them again.
+// Combine makes a NUP or a .nx of them again. What is taken of each game, and whether it goes in
+// one folder, is chosen (see extractparts.go).
 
 // DefaultExtractTemplate is the name of the folder of each game when no other is given: the one
 // its NUP would get.
@@ -55,6 +57,8 @@ func extractOne(ctx context.Context, o Options, files []string, next string, out
 			out.Done(file, "", "", err)
 		case i == 0:
 			out.Done(file, name, note, err)
+		case !o.ExtractParts.takesOf(file):
+			out.Done(file, "", "", Skipped("nothing of it was chosen to extract"))
 		default:
 			out.Done(file, "", "extracted into "+filepath.Base(name), nil)
 		}
@@ -75,6 +79,12 @@ type extractedTitle struct {
 	folder string
 	files  int
 	size   int64
+	// not chosen: the info.txt tells it is not in the folder
+	left bool
+	// merged: the game, whose files its update holds as it leaves them; and the file of a DLC that
+	// kept it in a folder of its own ("" when it was merged)
+	within bool
+	clash  string
 }
 
 func extractGame(ctx context.Context, o Options, files []string, next string, out Output) (output string, note string, err error) {
@@ -84,6 +94,10 @@ func extractGame(ctx context.Context, o Options, files []string, next string, ou
 	titles, err := gameTitles(files)
 	if err != nil {
 		return "", "", err
+	}
+	parts := o.ExtractParts
+	if !slices.ContainsFunc(titles, parts.takesTitle) {
+		return "", "", Skipped("nothing of what was chosen to extract is in this game")
 	}
 	name, err := extractFolder(o, files, next)
 	if err == nil {
@@ -95,7 +109,11 @@ func extractGame(ctx context.Context, o Options, files []string, next string, ou
 	if _, err := os.Lstat(name); err == nil {
 		return "", "", Skipped(fmt.Sprintf("%s is already there: move or rename it to extract the game again", filepath.Base(name)))
 	}
-	changed, err := changedByTool(ctx, o, files, out)
+	sources, checked, err := extractSources(files, parts)
+	if err != nil {
+		return "", "", err
+	}
+	changed, err := changedByTool(ctx, o, checked, out)
 	if err != nil {
 		return "", "", err
 	}
@@ -112,15 +130,33 @@ func extractGame(ctx context.Context, o Options, files []string, next string, ou
 			output, note, err = "", "", fmt.Errorf("the game could not be read: %v", r)
 		}
 	}()
-	game, err := openGame(ctx, files, work, stepProgress(out, files[0]))
+	game, err := openGame(ctx, sources, work, stepProgress(out, files[0]))
+	sparse := err != nil && strings.Contains(err.Error(), "sparse storage")
+	// the DLC of a game in sparse storage: the game is only read with its update
+	if sparse && parts.NoGame && len(sources) < len(files) {
+		game, err = openGame(ctx, files, work, stepProgress(out, files[0]))
+	}
 	if err != nil {
-		if strings.Contains(err.Error(), "sparse storage") {
+		if sparse && parts.NoUpdate && slices.ContainsFunc(titles, func(title *switchfs.ContentMetaAttributes) bool { return title.Type == "UPD" }) {
+			err = errSparseAlone
+		} else if sparse {
 			err = errors.New("the game uses sparse storage: it holds only what its update reads, so give its update too")
 		}
 		return "", "", err
 	}
 	defer game.Close()
-	planned, told, err := planExtract(game.Packages)
+	if game.Sparse && !parts.NoGame && parts.NoUpdate {
+		return "", "", errSparseAlone
+	}
+	packages := slices.DeleteFunc(slices.Clone(game.Packages), func(pkg nup.PackedPackage) bool { return !parts.takesPackage(pkg) })
+	// the DLC alone have no game to be merged into
+	merges := parts.Merged && slices.ContainsFunc(packages, func(pkg nup.PackedPackage) bool { return pkg.Source.Kind != nup.KindAddon })
+	planned, told, err := []plannedFile{}, []extractedTitle{}, error(nil)
+	if merges {
+		planned, told, err = planMerged(ctx, packages, out.Progress(files[0], "Comparing"))
+	} else {
+		planned, told, err = planExtract(packages)
+	}
 	if err != nil {
 		return "", "", err
 	}
@@ -130,7 +166,7 @@ func extractGame(ctx context.Context, o Options, files []string, next string, ou
 	if err := writeExtracted(ctx, written, planned, workers, out.Progress(files[0], "Extracting")); err != nil {
 		return "", "", err
 	}
-	info := extractedInfo(titles, told, files)
+	info := extractedInfo(titles, withLeftOut(told, titles, parts), sources)
 	if err := os.WriteFile(filepath.Join(written, extractInfo), []byte(info), 0o644); err != nil {
 		return "", "", err
 	}
@@ -141,21 +177,39 @@ func extractGame(ctx context.Context, o Options, files []string, next string, ou
 	if err := system.RenameDone(written, name); err != nil {
 		return "", "", err
 	}
-	total, contents := int64(0), []string{"the game"}
+	total, contents, dlcs, apart := int64(0), []string{}, 0, 0
+	for _, file := range planned {
+		total += file.file.Size
+	}
 	for _, title := range told {
-		total += title.size
-		if title.kind == nup.KindUpdate {
+		switch title.kind {
+		case nup.KindBase:
+			contents = append(contents, "the game")
+		case nup.KindUpdate:
 			contents = append(contents, fmt.Sprintf("its update v%d", title.version))
+		default:
+			dlcs++
+			if title.clash != "" {
+				apart++
+			}
 		}
 	}
-	if game.Dlcs > 0 {
-		contents = append(contents, count(game.Dlcs, "DLC", "DLC"))
+	if dlcs > 0 {
+		contents = append(contents, count(dlcs, "DLC", "DLC"))
 	}
 	notes := []string{fmt.Sprintf("%s: %s, %s", strings.Join(contents, ", "), count(len(planned), "file", "files"), size(total))}
-	if game.Sparse {
+	if merges {
+		notes = append(notes, "merged into one folder")
+	} else if parts.Merged {
+		notes = append(notes, "not merged: the game has no update here to merge its DLC into")
+	}
+	if apart > 0 {
+		notes = append(notes, count(apart, "DLC in a folder of its own: it holds a file", "DLC in folders of their own: they hold files")+" of the same name as a merged one, with other data")
+	}
+	if game.Sparse && !parts.NoUpdate {
 		notes = append(notes, "the game uses sparse storage: its update holds the whole game, as it plays it")
 	}
-	if game.OlderUpdates > 0 {
+	if game.OlderUpdates > 0 && !parts.NoUpdate {
 		notes = append(notes, count(game.OlderUpdates, "older update", "older updates")+" left out: the folder holds the newest")
 	}
 	if changed > 0 {
@@ -164,13 +218,17 @@ func extractGame(ctx context.Context, o Options, files []string, next string, ou
 	return name, joinNotes(notes...), nil
 }
 
+// errSparseAlone is a game in sparse storage chosen without its update, which is there.
+var errSparseAlone = errors.New("the game uses sparse storage: its files are in its update, so extract its update too")
+
 // extractFolder is the folder the files of a game go in: named by --pack-name, in -o or in next.
+// The version and the contents in its name are the ones of what is extracted.
 func extractFolder(o Options, files []string, next string) (string, error) {
 	template := o.PackName
 	if template == "" {
 		template = DefaultExtractTemplate
 	}
-	return packName(o, files, template, "", 0, next)
+	return packNameOf(o, files, template, "", 0, next, o.ExtractParts.takesTitle)
 }
 
 // ExtractedAlready is the folder the game of the files given would go in, when something has its
@@ -224,13 +282,7 @@ type plannedFile struct {
 // titles written. Every name is checked before anything is written: one that would leave the
 // folder, that the system does not take, or that two files would share fails the game.
 func planExtract(packages []nup.PackedPackage) ([]plannedFile, []extractedTitle, error) {
-	key := func(path string) string {
-		if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
-			return strings.ToLower(path)
-		}
-		return path
-	}
-	files, folders := map[string]bool{}, map[string]bool{}
+	places := newExtractPlaces()
 	planned, titles := []plannedFile{}, []extractedTitle{}
 	for _, pkg := range packages {
 		held := nup.Package{Kind: pkg.Source.Kind, TitleID: pkg.Source.TitleID, Version: pkg.Source.Version}
@@ -242,19 +294,8 @@ func planExtract(packages []nup.PackedPackage) ([]plannedFile, []extractedTitle,
 				return nil, nil, err
 			}
 			path := title.folder + "/" + file.Path
-			if files[key(path)] || folders[key(path)] {
-				return nil, nil, fmt.Errorf("the game holds two files, or a file and a folder, that would be written to the same place: %s", path)
-			}
-			files[key(path)] = true
-			for at := strings.LastIndexByte(path, '/'); at > 0; at = strings.LastIndexByte(path[:at], '/') {
-				parent := key(path[:at])
-				if files[parent] {
-					return nil, nil, fmt.Errorf("the game holds two files, or a file and a folder, that would be written to the same place: %s", path[:at])
-				}
-				if folders[parent] {
-					break
-				}
-				folders[parent] = true
+			if err := places.put(path, file); err != nil {
+				return nil, nil, err
 			}
 			title.size += file.Size
 			planned = append(planned, plannedFile{path: path, file: file})
@@ -262,6 +303,14 @@ func planExtract(packages []nup.PackedPackage) ([]plannedFile, []extractedTitle,
 		titles = append(titles, title)
 	}
 	return planned, titles, nil
+}
+
+// placeKey is what tells two paths of a folder apart: not their case where the system does not.
+func placeKey(path string) string {
+	if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
+		return strings.ToLower(path)
+	}
+	return path
 }
 
 // extractable tells whether a path of a game can be written as it is under a folder.
@@ -416,12 +465,20 @@ func extractedInfo(read []*switchfs.ContentMetaAttributes, titles []extractedTit
 		line("title_id", title.id)
 		line("version", fmt.Sprint(title.version))
 		line("display_version", display(title))
+		if title.left {
+			line("extracted", "no")
+			continue
+		}
 		line("build_id", title.build)
 		if title.files > 0 {
 			line("folder", title.folder)
 		}
-		line("files", fmt.Sprint(title.files))
-		line("size", fmt.Sprint(title.size))
+		line("not_merged_for", oneLine(title.clash))
+		// merged, the files of the game are told with its update
+		if !title.within {
+			line("files", fmt.Sprint(title.files))
+			line("size", fmt.Sprint(title.size))
+		}
 	}
 	out.WriteString("\n[sources]\n")
 	for i, file := range files {
