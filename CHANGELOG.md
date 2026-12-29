@@ -6,6 +6,10 @@
 
 - Extract takes only what is chosen (the game, its update, all or some of its DLC), each in its folder or everything in one: `--extract-only` and `--extract-merged`. Thanks to Gen0ne for the idea (#189)
 
+### Fixes
+
+- The right click in a text field opens the menu to copy and paste. Thanks to Gen0ne for reporting it (#189)
+
 ## 1.7.47
 
 ### Improvements
