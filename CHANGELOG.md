@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- `{layout}` in the name of the folders of Extract: `Merged` or `Split`. Thanks to Gen0ne for the idea (#189)
+
 ## 1.7.48
 
 ### New
