@@ -237,6 +237,11 @@ jobs:
         if: runner.os == 'Linux'
         run: bash .github/scripts/drop_files.sh "${{ matrix.name }}"
 
+      # the right-click menu of a text field copies its text
+      - name: Copy with the right click
+        if: runner.os == 'Linux'
+        run: bash .github/scripts/copy_menu.sh "${{ matrix.name }}"
+
       - name: Keep the screenshot
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

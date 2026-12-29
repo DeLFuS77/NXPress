@@ -2,12 +2,15 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/DeLFuS77/NXPress/internal/jobs"
 	"github.com/DeLFuS77/NXPress/internal/testgame"
 	"github.com/DeLFuS77/NXPress/internal/testkit"
 
@@ -23,18 +26,38 @@ func TestExtractPlan(t *testing.T) {
 	folder, output := t.TempDir(), t.TempDir()
 	testkit.Game(t, folder)
 	app := &App{}
-	plan := app.ExtractPlan([]string{folder}, nil, "", "{id}")
+	plan := app.ExtractPlan([]string{folder}, nil, "", "{id}", jobs.ExtractParts{})
 	if len(plan) != 1 || plan[0].Update != 65536 || plan[0].Dlcs != 1 || plan[0].Titles != 3 || plan[0].Packed != "" {
 		t.Fatalf("plan %+v", plan)
 	}
 	if err := os.Mkdir(filepath.Join(output, plan[0].ID), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if plan := app.ExtractPlan([]string{folder}, nil, output, "{id}"); len(plan) != 1 || !strings.EqualFold(plan[0].Packed, plan[0].ID) {
+	if plan := app.ExtractPlan([]string{folder}, nil, output, "{id}", jobs.ExtractParts{}); len(plan) != 1 || !strings.EqualFold(plan[0].Packed, plan[0].ID) {
 		t.Errorf("the folder there is not told: %+v", plan)
 	}
-	if plan := app.ExtractPlan([]string{folder}, nil, "", "{id}"); len(plan) != 1 || plan[0].Packed != "" {
+	if plan := app.ExtractPlan([]string{folder}, nil, "", "{id}", jobs.ExtractParts{}); len(plan) != 1 || plan[0].Packed != "" {
 		t.Errorf("a folder elsewhere is told: %+v", plan)
+	}
+	// the DLC to choose from, and the folder of what is chosen: without its update, the one of v0
+	if len(plan[0].DlcIDs) != 1 || plan[0].DlcIDs[0] != strings.ToUpper(plan[0].DlcIDs[0]) || !strings.HasPrefix(plan[0].DlcIDs[0], plan[0].ID[:12]) {
+		t.Errorf("the DLC: %v", plan[0].DlcIDs)
+	}
+	// a game without DLC tells an empty list to the page, never null
+	alone := t.TempDir()
+	base, _, _ := testkit.Game(t, alone)
+	told, err := json.Marshal(app.ExtractPlan([]string{base}, nil, "", "{id}", jobs.ExtractParts{}))
+	if err != nil || !strings.Contains(string(told), `"dlcIds":[]`) {
+		t.Errorf("a game alone: %s, %v", told, err)
+	}
+	if err := os.Mkdir(filepath.Join(output, plan[0].ID+" v0"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, parts := range []jobs.ExtractParts{{}, {NoUpdate: true}} {
+		plan := app.ExtractPlan([]string{folder}, nil, output, "{id} v{version}", parts)
+		if len(plan) != 1 || parts.NoUpdate == (plan[0].Packed == "") {
+			t.Errorf("%+v: %+v", parts, plan)
+		}
 	}
 }
 
@@ -49,6 +72,22 @@ func TestRequestOfExtract(t *testing.T) {
 	}
 	if o.Action() != "extract" || o.PackName != "{name}" || len(o.Origins) != 1 || !o.SkipGames["0100AAAABBBB0000"] {
 		t.Errorf("options %+v", o)
+	}
+	if !reflect.DeepEqual(o.ExtractParts, jobs.ExtractParts{}) {
+		t.Errorf("something is left out by itself: %+v", o.ExtractParts)
+	}
+	// what the page sends of the choice, which another section does not take
+	var chosen Request
+	if err := json.Unmarshal([]byte(`{"mode":"extract","files":["a.nsp"],"multi":1,"extractParts":{"noGame":true,"noUpdate":false,"noDlc":false,"leftDlc":["0100000000011002"],"merged":true}}`), &chosen); err != nil {
+		t.Fatal(err)
+	}
+	want := jobs.ExtractParts{NoGame: true, LeftDlc: []string{"0100000000011002"}, Merged: true}
+	if got := (&App{}).requestOptions(chosen); !reflect.DeepEqual(got.ExtractParts, want) || got.Check() != nil {
+		t.Errorf("chosen: %+v, %v", got.ExtractParts, got.Check())
+	}
+	chosen.Mode = "verify"
+	if got := (&App{}).requestOptions(chosen); !reflect.DeepEqual(got.ExtractParts, jobs.ExtractParts{}) {
+		t.Errorf("Verify takes %+v", got.ExtractParts)
 	}
 	if o.RmSource || o.RmDumps || o.Overwrite || o.Par2 != 0 || o.Watch || o.PackNx {
 		t.Errorf("a choice of another section reached it: %+v", o)
@@ -83,6 +122,26 @@ func TestSpaceOfExtract(t *testing.T) {
 	if got, want := need(Request{Files: []string{dlc, update, base}}), 2*size(base)+size(update)+size(dlc); got != want {
 		t.Errorf("with its update and its DLC: %d, want %d", got, want)
 	}
+	// what is left out takes no room; merged, the files of the game are written once
+	for _, one := range []struct {
+		parts jobs.ExtractParts
+		want  int64
+	}{
+		{jobs.ExtractParts{NoUpdate: true, NoDlc: true}, size(base)},
+		{jobs.ExtractParts{NoGame: true, NoDlc: true}, size(base) + size(update)},
+		{jobs.ExtractParts{NoGame: true, NoUpdate: true}, size(dlc)},
+		{jobs.ExtractParts{NoUpdate: true}, size(base) + size(dlc)},
+		{jobs.ExtractParts{LeftDlc: jobs.GameDlc([]string{dlc})}, 2*size(base) + size(update)},
+		{jobs.ExtractParts{Merged: true}, size(base) + size(update) + size(dlc)},
+		{jobs.ExtractParts{NoUpdate: true, Merged: true}, size(base) + size(dlc)},
+	} {
+		if got := need(Request{Files: []string{dlc, update, base}, ExtractParts: one.parts}); got != one.want {
+			t.Errorf("%+v: %d, want %d", one.parts, got, one.want)
+		}
+	}
+	if got := need(Request{Files: []string{base}, ExtractParts: jobs.ExtractParts{NoGame: true}}); got != 0 {
+		t.Errorf("nothing chosen of the game: %d", got)
+	}
 	// a game card is read where it is; what an XCZ holds is written beside the new folder first
 	xci := filepath.Join(folder, "game.xci")
 	if err := switchfs.ConvertNspToXci(context.Background(), base, xci, nil); err != nil {
@@ -102,7 +161,7 @@ func TestSpaceOfExtract(t *testing.T) {
 	if got, want := need(Request{Files: []string{base}, RemoveSource: true}), size(base); got != want {
 		t.Errorf("with Delete originals on: %d, want %d", got, want)
 	}
-	plan := (&App{}).ExtractPlan([]string{base}, nil, "", "")
+	plan := (&App{}).ExtractPlan([]string{base}, nil, "", "", jobs.ExtractParts{})
 	if got := need(Request{Files: []string{base}, SkipGames: []string{plan[0].ID}}); got != 0 {
 		t.Errorf("a game left out: %d", got)
 	}
@@ -147,7 +206,7 @@ func TestExtractFromTheWindow(t *testing.T) {
 	if left := testkit.List(folder); len(left) != 3 {
 		t.Errorf("the originals: %v", left)
 	}
-	if plan := app.ExtractPlan(files, []string{folder}, output, ""); len(plan) != 1 || plan[0].Packed != made[0] {
+	if plan := app.ExtractPlan(files, []string{folder}, output, "", jobs.ExtractParts{}); len(plan) != 1 || plan[0].Packed != made[0] {
 		t.Errorf("the plan after it: %+v", plan)
 	}
 }

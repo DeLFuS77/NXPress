@@ -59,6 +59,12 @@ function splitEmulators(note) {
   if (!found) return [note || "", ""];
   return [note.slice(0, found.index), note.slice(found.index + found[1].length)];
 }
+// the note of a game extracted into one folder apart from the files that stayed out of it, which go
+// in orange too: they are not where it was asked (#189)
+function splitClash(note) {
+  const found = /; (\d+ files? of the DLC in not_merged: [^;]*)/.exec(note || "");
+  return found ? [note.replace(found[0], ""), found[1]] : [note || "", ""];
+}
 
 // the card of a NUP: its size beside the one of its files uncompressed, then a line for each of
 // its packages (the game, an update, a DLC) with who it is and its files; the size as stored is

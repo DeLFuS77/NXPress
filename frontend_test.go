@@ -1,8 +1,11 @@
 package main
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -213,6 +216,18 @@ const samples = [
   ["the game, 12 DLC: 15 files, 1.2 GB; the game uses sparse storage: its update holds the whole game, as it plays it", "the game"],
   ["the game: 2104 files, 7.2 GB; 2 older updates left out: the folder holds the newest", "left out"],
   ["the game, its update v65536: 15 files, 327.9 KB; 1 older update left out: the folder holds the newest; 3 NCA changed by a tool: the folder holds the game as the tool left it", "the folder holds"],
+  // a choice of what is extracted, and one folder with all of it (#189)
+  ["its update v65536: 7 files, 160.4 KB", "its update"],
+  ["its update v65536, 3 DLC: 13 files, 1.2 GB; merged into one folder", "its update"],
+  ["its update v65536, 3 DLC: 13 files, 1.2 GB; merged into one folder", " files, "],
+  ["3 DLC: 13 files, 1.2 GB", " files, "],
+  ["the game, its update v65536, 3 DLC: 13 files, 1.2 GB; merged into one folder; 1 file of the DLC in not_merged: there is another of the same name, with other data", "merged into"],
+  ["the game, its update v65536, 3 DLC: 13 files, 1.2 GB; merged into one folder; 1 file of the DLC in not_merged: there is another of the same name, with other data", "of the DLC"],
+  ["the game, 3 DLC: 13 files, 1.2 GB; merged into one folder; 24 files of the DLC in not_merged: there is another of the same name, with other data", "of the DLC"],
+  ["1 DLC: 2 files, 24.0 KB; not merged: the game has no update here to merge its DLC into", "not merged"],
+  ["nothing of it was chosen to extract", "chosen"],
+  ["nothing of what was chosen to extract is in this game", "chosen"],
+  ["the game uses sparse storage: its files are in its update, so extract its update too", "extract its"],
   ["Game [0100000000010000][v0] is already there: move or rename it to extract the game again", "already there"],
   ["Game [0100000000010000][v0] appeared while the game was extracted: move or rename it and extract the game again", "appeared"],
   ["the game itself is not among the files given: its update and its DLC are extracted with it", "among the files"],
@@ -420,5 +435,39 @@ func TestDropLayerEnds(t *testing.T) {
 		if problem != "" {
 			t.Error(problem)
 		}
+	}
+}
+
+// The right click opens a menu only in the fields that hold text: in a checkbox, or in any other
+// place, it would be the one of a web page, with Reload and Print (#189).
+func TestRightClickMenu(t *testing.T) {
+	style, err := os.ReadFile(filepath.Join("frontend", "style.css"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(style), ":root { --default-contextmenu: hide; }") {
+		t.Error("the menu is not hidden out of the fields")
+	}
+	rule := regexp.MustCompile(`textarea, input:not\(([^)]*)\) \{ --default-contextmenu: auto; \}`).FindStringSubmatch(string(style))
+	if rule == nil {
+		t.Fatal("the text fields have no menu")
+	}
+	scripts, _ := filepath.Glob(filepath.Join("frontend", "js", "*.js"))
+	kinds := 0
+	for _, name := range append(scripts, filepath.Join("frontend", "index.html")) {
+		page, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, field := range regexp.MustCompile(`<input[^>]*? type="([a-z]+)"`).FindAllStringSubmatch(string(page), -1) {
+			kinds++
+			text := slices.Contains([]string{"text", "search", "number"}, field[1])
+			if left := strings.Contains(rule[1], `[type="`+field[1]+`"]`); left == text {
+				t.Errorf("%s: a field of type %s, menu %t", name, field[1], !left)
+			}
+		}
+	}
+	if kinds == 0 {
+		t.Error("no field found")
 	}
 }
