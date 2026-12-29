@@ -59,10 +59,10 @@ function splitEmulators(note) {
   if (!found) return [note || "", ""];
   return [note.slice(0, found.index), note.slice(found.index + found[1].length)];
 }
-// the note of a game extracted into one folder apart from the DLC that stayed out of it, which goes
-// in orange too: it is not where it was asked (#189)
+// the note of a game extracted into one folder apart from the files that stayed out of it, which go
+// in orange too: they are not where it was asked (#189)
 function splitClash(note) {
-  const found = /; (\d+ DLC in (?:a folder of its own|folders of their own): [^;]*)/.exec(note || "");
+  const found = /; (\d+ files? of the DLC in not_merged: [^;]*)/.exec(note || "");
   return found ? [note.replace(found[0], ""), found[1]] : [note || "", ""];
 }
 

@@ -205,14 +205,17 @@ func TestPackNupDumpToTheRecycleBin(t *testing.T) {
 		t.Errorf("the dump folder is not whole in the recycle bin: %v", err)
 	}
 
-	dir = writeDump(t, "Amber Coast")
-	writeFile(t, filepath.Join(dir, "readme.txt"), "notes of the dump")
-	_, note, err = packNup(t.Context(), dir, o, 1, &recording{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.HasSuffix(note, dumpKeptInPart) || !testkit.Exists(filepath.Join(dir, "base", "exefs", "main")) {
-		t.Errorf("note %q", note)
+	// the files of a DLC that Extract could not merge are not in the NUP either
+	for name, extra := range map[string]string{"Amber Coast": "readme.txt", "Copper Vale": notMergedFolder + "/0100000000ab1003/romfs/readme.txt"} {
+		dir = writeDump(t, name)
+		writeFile(t, filepath.Join(dir, filepath.FromSlash(extra)), "notes of the dump")
+		_, note, err = packNup(t.Context(), dir, o, 1, &recording{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasSuffix(note, dumpKeptInPart) || !testkit.Exists(filepath.Join(dir, "base", "exefs", "main")) || !testkit.Exists(filepath.Join(dir, filepath.FromSlash(extra))) {
+			t.Errorf("%s: note %q", extra, note)
+		}
 	}
 }
 

@@ -88,9 +88,9 @@ tick(false, false, true);
 for (const id of game.dlcIds) state.leftDlc.add(id);
 want("every DLC left out", pills(), [false, ["-game", "-update v65536", "-0 of 3 DLC *"]]);
 
-// the DLC that stayed out of the one folder goes on its own line, in orange
-want("a clash", splitClash("the game, 3 DLC: 13 files, 1.2 GB; merged into one folder; 1 DLC in a folder of its own: it holds a file of the same name as a merged one, with other data; 1 older update left out: the folder holds the newest"),
-  ["the game, 3 DLC: 13 files, 1.2 GB; merged into one folder; 1 older update left out: the folder holds the newest", "1 DLC in a folder of its own: it holds a file of the same name as a merged one, with other data"]);
+// the files that stayed out of the one folder go on their own line, in orange
+want("a clash", splitClash("the game, 3 DLC: 13 files, 1.2 GB; merged into one folder; 1 file of the DLC in not_merged: there is another of the same name, with other data; 1 older update left out: the folder holds the newest"),
+  ["the game, 3 DLC: 13 files, 1.2 GB; merged into one folder; 1 older update left out: the folder holds the newest", "1 file of the DLC in not_merged: there is another of the same name, with other data"]);
 want("no clash", splitClash("the game: 13 files, 1.2 GB"), ["the game: 13 files, 1.2 GB", ""]);
 
 console.log(problems.join("\n"));

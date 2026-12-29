@@ -177,7 +177,7 @@ func extractGame(ctx context.Context, o Options, files []string, next string, ou
 	if err := system.RenameDone(written, name); err != nil {
 		return "", "", err
 	}
-	total, contents, dlcs, apart, split := int64(0), []string{}, 0, 0, 0
+	total, contents, dlcs, apart := int64(0), []string{}, 0, 0
 	for _, file := range planned {
 		total += file.file.Size
 	}
@@ -189,10 +189,7 @@ func extractGame(ctx context.Context, o Options, files []string, next string, ou
 			contents = append(contents, fmt.Sprintf("its update v%d", title.version))
 		default:
 			dlcs++
-			if len(title.apart) > 0 {
-				apart += len(title.apart)
-				split++
-			}
+			apart += len(title.apart)
 		}
 	}
 	if dlcs > 0 {
@@ -205,11 +202,7 @@ func extractGame(ctx context.Context, o Options, files []string, next string, ou
 		notes = append(notes, "not merged: the game has no update here to merge its DLC into")
 	}
 	if apart > 0 {
-		of := "the DLC"
-		if split > 1 {
-			of = fmt.Sprintf("%d DLC", split)
-		}
-		notes = append(notes, count(apart, "file", "files")+" of "+of+" in "+notMergedFolder+": there is another of the same name, with other data")
+		notes = append(notes, count(apart, "file", "files")+" of the DLC in "+notMergedFolder+": there is another of the same name, with other data")
 	}
 	if game.Sparse && !parts.NoUpdate {
 		notes = append(notes, "the game uses sparse storage: its update holds the whole game, as it plays it")
