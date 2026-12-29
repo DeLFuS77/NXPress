@@ -291,7 +291,22 @@
 
     <!-- Extract: a folder per game with the files of the game, its update and its DLC -->
     <section class="block" data-for="extract">
-      <h2 id="extract-template-title" data-t="extractTemplate"></h2>
+      <!-- what is taken of every game of the list, and whether it goes in one folder (#189); the DLC
+           of a game are left out one by one from its row, under Games to extract -->
+      <h2 data-t="extractTake"></h2>
+      <label class="check"><input id="extract-game" type="checkbox" checked><span data-t="extractGameBox"></span></label>
+      <label class="check"><input id="extract-update" type="checkbox" checked><span data-t="extractUpdateBox"></span></label>
+      <p class="hint" data-t="extractUpdateHint"></p>
+      <label class="check"><input id="extract-dlc" type="checkbox" checked><span>DLC</span></label>
+      <p class="warning" id="extract-none" data-t="extractNone" hidden></p>
+      <h2 class="pack-plan-title" data-t="extractFolders"></h2>
+      <div class="segmented" role="radiogroup" id="extract-folders" data-t-label="extractFolders">
+        <button role="radio" data-extract-merged="no" data-t="extractSeparate"></button>
+        <button role="radio" data-extract-merged="yes" data-t="extractMerged"></button>
+      </div>
+      <p class="hint always" id="extract-folders-hint"></p>
+      <p class="warning" id="extract-combine-warning" hidden></p>
+      <h2 class="pack-plan-title" id="extract-template-title" data-t="extractTemplate"></h2>
       <textarea id="extract-template" class="template" rows="1" spellcheck="false" aria-labelledby="extract-template-title"></textarea>
       <div class="template-row"><button id="extract-template-reset" class="quiet" data-t="templateReset"></button></div>
       <details class="fields-more"><summary data-t="fieldsShow"></summary><table class="fields"></table></details>

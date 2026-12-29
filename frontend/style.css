@@ -403,6 +403,15 @@ button.link:hover:not(:disabled) { background: none; text-decoration: underline;
 .pack-plan .pill { font-size: 11.5px; line-height: 17px; padding: 0 7px; border: 1px solid var(--line); border-radius: 99px; color: var(--muted); }
 .pack-plan .pill.update { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .pack-plan .pill.dlc { color: #9d86ff; border-color: color-mix(in srgb, #9d86ff 45%, var(--line)); }
+/* Extract: what is left out of a game is crossed out, and the pill of its DLC opens their boxes */
+.pack-plan .pill.out { opacity: .55; text-decoration: line-through; }
+.pack-plan button.pill { background: transparent; font-weight: 400; cursor: pointer; }
+.pack-plan button.pill:hover { border-color: #9d86ff; }
+.pack-plan button.pill::after { content: "▾"; margin-left: 5px; display: inline-block; font-size: 15px; line-height: 12px; vertical-align: -1px; }
+.pack-plan button.pill[aria-expanded="true"]::after { content: "▴"; }
+.pack-plan .plan-dlc { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 0 14px; padding-left: 12px; border-left: 2px solid var(--line); max-height: 240px; overflow-y: auto; }
+.pack-plan .plan-dlc label.check { border: 0; background: none; padding: 3px 4px; font-size: 12.5px; overflow-wrap: anywhere; }
+.pack-plan.still li { animation: none; }
 .pack-plan .plan-warn { display: block; color: var(--warn); font-size: 12px; margin-top: 2px; }
 .pack-plan { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .pack-plan li { animation: row-in .22s ease-out both; }
@@ -412,6 +421,7 @@ button.link:hover:not(:disabled) { background: none; text-decoration: underline;
 .pack-plan b { display: block; font-weight: 600; overflow-wrap: anywhere; }
 .pack-plan small { display: block; font-size: 12px; color: var(--muted); }
 .pack-plan li.off label { opacity: .6; }
+.pack-plan li.off .plan-dlc label { opacity: 1; }
 
 /* 8: the section in the color of its group */
 .title-row { display: flex; align-items: center; gap: 12px; }

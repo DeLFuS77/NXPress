@@ -111,6 +111,13 @@ async function main() {
   $("pack-template").value = state.packTemplate;
   state.extractTemplate = text(chosen.extractTemplate) || await app().DefaultExtractTemplate();
   $("extract-template").value = state.extractTemplate;
+  // what Extract takes, all of it in its own folders unless something else was chosen last; the
+  // DLC left out one by one are of the games of a list, so they are not kept
+  const taken = chosen.extractParts || {};
+  $("extract-game").checked = !taken.noGame;
+  $("extract-update").checked = !taken.noUpdate;
+  $("extract-dlc").checked = !taken.noDlc;
+  state.extractMerged = !!taken.merged;
 
   $("level").oninput = () => { $("preset").value = ""; render(); };
   document.querySelectorAll("[data-level]").forEach(button => { button.onclick = () => { $("level").value = button.dataset.level; $("preset").value = ""; save("settings", settings()); render(); }; });
@@ -303,6 +310,8 @@ async function main() {
   }
   $("pack-template").oninput = () => { state.packTemplate = $("pack-template").value; save("settings", settings()); previewPacks(); };
   $("pack-template-reset").onclick = async () => { state.packTemplate = await app().DefaultPackTemplate(); $("pack-template").value = state.packTemplate; save("settings", settings()); };
+  for (const id of ["extract-game", "extract-update", "extract-dlc"]) $(id).onchange = () => { drawPlan(); render(); previewPacks(); };
+  for (const button of document.querySelectorAll("[data-extract-merged]")) button.onclick = () => { state.extractMerged = button.dataset.extractMerged === "yes"; save("settings", settings()); render(); };
   $("extract-template").oninput = () => { state.extractTemplate = $("extract-template").value; save("settings", settings()); previewPacks(); };
   $("extract-template-reset").onclick = async () => { state.extractTemplate = await app().DefaultExtractTemplate(); $("extract-template").value = state.extractTemplate; save("settings", settings()); previewPacks(); };
   // the menu of NXPress in the Explorer, in the language of the page (#88), and the program of
