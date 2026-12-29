@@ -163,10 +163,10 @@ Everything can also go in one folder (`--extract-merged`): the game as its updat
 Game [0100000000010000][v65536]
 ├─ info.txt
 ├─ base/exefs, base/romfs            the game, its update and its DLC
-└─ dlc/0100000000011002/0/base/romfs a DLC that could not be merged
+└─ not_merged/0100000000011002/romfs the files of a DLC that could not be merged
 ```
 
-A DLC that holds a file of the same name as one already there, with other data, is never written over it: it goes whole in its own folder, and `info.txt` tells the file (`not_merged_for`). Combine makes a NUP or a .nx only of what was extracted, and it cannot tell the game, its update and its DLC apart again in a merged folder.
+A file of a DLC with the name of one already there and other data is never written over it: only that file goes apart, in `not_merged`, and `info.txt` lists it under its DLC (`not_merged_1`, `not_merged_2`…). Between two DLC, the one with the lower title ID stays in `base`. Combine makes a NUP or a .nx only of what was extracted, and it cannot tell the game, its update and its DLC apart again in a merged folder; the files in `not_merged` are left out.
 
 ## NUP files
 

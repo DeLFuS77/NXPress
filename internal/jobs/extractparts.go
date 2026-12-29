@@ -187,12 +187,21 @@ func (p *extractPlaces) put(path string, file nup.PackedFile) error {
 // mergedFolder is the folder of a game merged: the one of the game in a dump folder.
 const mergedFolder = "base"
 
+// notMergedFolder holds, by DLC, the files that could not be merged. It is not a folder of a dump, so
+// Combine does not make a DLC of them, which would lack the rest of its files.
+const notMergedFolder = "not_merged"
+
+// apartFolder is the folder of the files of a DLC that could not be merged.
+func (title extractedTitle) apartFolder() string {
+	return notMergedFolder + "/" + strings.ToLower(title.id)
+}
+
 // planMerged tells where each file of a game goes with everything in one folder: the files of its
 // update, whose RomFS holds the ones of the game too, or the ones of the game without an update
-// among the packages; then the RomFS of each DLC over them. A DLC that has a file where there is
-// another with other data is not split nor written over it: all of it goes in the folder it has
-// without merging, and its title tells the file (clash). The same file in two of them is written
-// once. progress tells the bytes compared.
+// among the packages; then the RomFS of each DLC over them. A file of a DLC that goes where there is
+// another with other data is not written over it: it goes in the folder of what is not merged of
+// that DLC, and its title tells it (apart). The same file in two of them is written once. progress
+// tells the bytes compared.
 func planMerged(ctx context.Context, packages []nup.PackedPackage, progress func(done int64, total int64)) ([]plannedFile, []extractedTitle, error) {
 	main := -1
 	for i, pkg := range packages {
@@ -209,7 +218,7 @@ func planMerged(ctx context.Context, packages []nup.PackedPackage, progress func
 			return nil, nil, err
 		}
 		title := own[0]
-		apart := title.folder + "/"
+		alonePath, repeated, clashes := title.folder+"/", map[string]bool{}, map[string]bool{}
 		switch {
 		case i == main:
 			title.folder = mergedFolder
@@ -219,20 +228,21 @@ func planMerged(ctx context.Context, packages []nup.PackedPackage, progress func
 			titles = append(titles, title)
 			continue
 		default:
-			repeated, clash, err := mergeDlc(ctx, places, alone, apart, progress)
-			if err != nil {
+			if repeated, clashes, err = mergeDlc(ctx, places, alone, alonePath, progress); err != nil {
 				return nil, nil, err
 			}
-			if clash != "" {
-				title.clash = clash
-				planned, titles = append(planned, alone...), append(titles, title)
-				continue
-			}
 			title.folder = mergedFolder
-			alone = slices.DeleteFunc(alone, func(file plannedFile) bool { return repeated[file.path] })
 		}
 		for _, file := range alone {
-			file.path = mergedFolder + "/" + strings.TrimPrefix(file.path, apart)
+			name := strings.TrimPrefix(file.path, alonePath)
+			file.path = mergedFolder + "/" + name
+			if repeated[name] {
+				continue
+			}
+			if clashes[name] {
+				title.apart = append(title.apart, name)
+				file.path = title.apartFolder() + "/" + name
+			}
 			if err := places.put(file.path, file.file); err != nil {
 				return nil, nil, err
 			}
@@ -243,39 +253,45 @@ func planMerged(ctx context.Context, packages []nup.PackedPackage, progress func
 	return planned, titles, nil
 }
 
-// mergeDlc tells how the files of a DLC, planned in its own folder (apart), go into the merged one:
-// the ones that are there already with the same data, and the first one that cannot go there.
-func mergeDlc(ctx context.Context, places *extractPlaces, files []plannedFile, apart string, progress func(done int64, total int64)) (repeated map[string]bool, clash string, err error) {
-	repeated = map[string]bool{}
+// mergeDlc tells how the files of a DLC, planned in its own folder (alonePath), go into the merged
+// one: the ones that are there already with the same data (repeated), and the ones that cannot go
+// there (clashes), by the path they have in the DLC.
+func mergeDlc(ctx context.Context, places *extractPlaces, files []plannedFile, alonePath string, progress func(done int64, total int64)) (repeated map[string]bool, clashes map[string]bool, err error) {
+	repeated, clashes = map[string]bool{}, map[string]bool{}
 	alike, total := []plannedFile{}, int64(0)
 	for _, file := range files {
-		name := strings.TrimPrefix(file.path, apart)
+		name := strings.TrimPrefix(file.path, alonePath)
 		path := mergedFolder + "/" + name
 		if _, taken := places.taken(path); !taken {
 			continue
 		}
 		// only the same name, case included, can be the same file
 		if there := places.files[placeKey(path)]; places.paths[placeKey(path)] != path || there.Size != file.file.Size {
-			return nil, name, nil
+			clashes[name] = true
+			continue
 		}
 		alike, total = append(alike, file), total+file.file.Size
 	}
 	done := int64(0)
 	for _, file := range alike {
-		name := strings.TrimPrefix(file.path, apart)
+		name, start := strings.TrimPrefix(file.path, alonePath), done
 		same, err := sameData(ctx, places.files[placeKey(mergedFolder+"/"+name)], file.file, func(size int64) {
 			done += size
 			progress(done, total)
 		})
 		if err != nil {
-			return nil, "", fmt.Errorf("%s: %w", file.path, err)
+			return nil, nil, fmt.Errorf("%s: %w", file.path, err)
 		}
-		if !same {
-			return nil, name, nil
+		if same {
+			repeated[name] = true
+			continue
 		}
-		repeated[file.path] = true
+		// the rest of a file that differs is not read
+		clashes[name] = true
+		done = start + file.file.Size
+		progress(done, total)
 	}
-	return repeated, "", nil
+	return repeated, clashes, nil
 }
 
 // sameData tells whether two files of the same size hold the same data.

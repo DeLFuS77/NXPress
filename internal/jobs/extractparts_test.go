@@ -5,10 +5,12 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -332,8 +334,8 @@ func TestExtractMerged(t *testing.T) {
 	}
 }
 
-// Merged, a DLC with a file of the same name and other data than one already in base goes whole
-// into its own folder, and is told; one with the same file is merged, the file written once.
+// Merged, a file of a DLC with the name of one already in base and other data goes apart, alone,
+// and is told; the rest of its DLC is merged. One with the same data is written once.
 func TestExtractMergedClash(t *testing.T) {
 	needsCgo(t)
 	folder := t.TempDir()
@@ -342,21 +344,31 @@ func TestExtractMergedClash(t *testing.T) {
 	second := testgame.BuildDlcOf(t, folder, secondDlc, testgame.File{Path: "data/second.bin", Data: []byte("second")}, same)
 	third := testgame.BuildDlcOf(t, folder, thirdDlc, testgame.File{Path: "data/third.bin", Data: []byte("third")}, testgame.File{Path: "readme.txt", Data: []byte("MADE UP")})
 	want := map[string][]byte{}
+	under(want, "base", third)
 	under(want, "base", game.Update)
 	under(want, "base", first)
 	under(want, "base", second)
-	under(want, "dlc/0100000000ab1003/131072/base", third)
+	want["not_merged/0100000000ab1003/romfs/readme.txt"] = third.Romfs["readme.txt"]
 	_, got, info, out := extractedTo(t, ExtractParts{Merged: true}, game.Base.Path, game.Update.Path, first.Path, second.Path, third.Path)
 	sameTree(t, got, want)
 	note := out.Results[game.Base.Path].Note()
-	if !strings.Contains(note, "3 DLC: ") || !strings.Contains(note, "; 1 DLC in a folder of its own: it holds a file of the same name as a merged one, with other data") {
+	if !strings.Contains(note, "3 DLC: ") || !strings.Contains(note, "; 1 file of the DLC in not_merged: there is another of the same name, with other data") {
 		t.Errorf("told %q", note)
 	}
-	if told := section(t, info, "[dlc 0100000000AB1003]"); !strings.Contains(told, "\nfolder = dlc/0100000000ab1003/131072/base\n") || !strings.Contains(told, "\nnot_merged_for = romfs/readme.txt\n") {
-		t.Errorf("the DLC apart:%s", told)
+	if told := section(t, info, "[dlc 0100000000AB1003]"); !strings.Contains(told, "\nfolder = base\nnot_merged_folder = not_merged/0100000000ab1003\nnot_merged_1 = romfs/readme.txt\nfiles = 2\n") {
+		t.Errorf("the DLC with a file apart:%s", told)
 	}
-	if told := section(t, info, "[dlc 0100000000AB1002]"); !strings.Contains(told, "\nfolder = base\n") || !strings.Contains(told, "\nfiles = 2\n") {
+	if told := section(t, info, "[dlc 0100000000AB1002]"); !strings.Contains(told, "\nfolder = base\nfiles = 2\n") {
 		t.Errorf("the DLC with the same file:%s", told)
+	}
+}
+
+// A DLC none of whose files could be merged is told only with the folder they are in.
+func TestExtractInfoOfNothingMerged(t *testing.T) {
+	info := extractedInfo(nil, []extractedTitle{{kind: nup.KindAddon, id: "0100000000AB1003", version: 1, folder: "base", files: 2, size: 5, apart: []string{"romfs/a", "romfs/b\nc"}}}, nil)
+	want := "[dlc 0100000000AB1003]\ntitle_id = 0100000000AB1003\nversion = 1\nnot_merged_folder = not_merged/0100000000ab1003\nnot_merged_1 = romfs/a\nnot_merged_2 = romfs/b c\nfiles = 2\nsize = 5\n\n[sources]\n"
+	if info != want {
+		t.Errorf("told\n%s", info)
 	}
 }
 
@@ -391,7 +403,8 @@ func (memory) Close() error { return nil }
 
 // What clashes when a DLC is merged: a file with the same name and other data, whatever its size, a
 // file where there is a folder and a folder where there is a file, with the game as with another
-// DLC; and names that differ only in case, where the system takes them for one.
+// DLC; and names that differ only in case, where the system takes them for one. Only what clashes
+// goes apart, in the order of the DLC.
 func TestMergeClashes(t *testing.T) {
 	base := made(nup.KindBase, testgame.TitleID, "exefs/main", "code", "romfs/data/a.bin", "aaaa", "romfs/b", "bb")
 	other := made(nup.KindAddon, testgame.DlcID, "romfs/data/c.bin", "cccc")
@@ -399,16 +412,19 @@ func TestMergeClashes(t *testing.T) {
 	for _, test := range []struct {
 		name  string
 		files []string
-		clash string
+		apart []string
 	}{
-		{"nothing in common", []string{"romfs/data/d.bin", "dddd", "romfs/e", ""}, ""},
-		{"the same file", []string{"romfs/data/a.bin", "aaaa", "romfs/data/d.bin", "d"}, ""},
-		{"other data", []string{"romfs/d", "d", "romfs/data/a.bin", "aaab"}, "romfs/data/a.bin"},
-		{"another size", []string{"romfs/data/a.bin", "aaaaa"}, "romfs/data/a.bin"},
-		{"another DLC", []string{"romfs/data/c.bin", "xxxx"}, "romfs/data/c.bin"},
-		{"a file where there is a folder", []string{"romfs/data", "d"}, "romfs/data"},
-		{"a folder where there is a file", []string{"romfs/b/c/d", "d"}, "romfs/b/c/d"},
-		{"another case", []string{"romfs/DATA/A.bin", "aaaa"}, map[bool]string{true: "romfs/DATA/A.bin"}[folds]},
+		{"nothing in common", []string{"romfs/data/d.bin", "dddd", "romfs/e", ""}, nil},
+		{"the same file", []string{"romfs/data/a.bin", "aaaa", "romfs/data/d.bin", "d"}, nil},
+		{"other data", []string{"romfs/d", "d", "romfs/data/a.bin", "aaab"}, []string{"romfs/data/a.bin"}},
+		{"another size", []string{"romfs/data/a.bin", "aaaaa", "romfs/d", "d"}, []string{"romfs/data/a.bin"}},
+		{"another DLC", []string{"romfs/data/c.bin", "xxxx", "romfs/d", "d"}, []string{"romfs/data/c.bin"}},
+		{"several", []string{"romfs/b", "xx", "romfs/d", "d", "romfs/data/a.bin", "aaaaa", "romfs/data/c.bin", "xxxx"}, []string{"romfs/b", "romfs/data/a.bin", "romfs/data/c.bin"}},
+		{"one of the same and one of other data", []string{"romfs/data/a.bin", "aaaa", "romfs/data/c.bin", "xxxx"}, []string{"romfs/data/c.bin"}},
+		{"all of it", []string{"romfs/b", "xx", "romfs/data/a.bin", "xxxx"}, []string{"romfs/b", "romfs/data/a.bin"}},
+		{"a file where there is a folder", []string{"romfs/data", "d", "romfs/d", "d"}, []string{"romfs/data"}},
+		{"a folder where there is a file", []string{"romfs/b/c/d", "d", "romfs/d", "d"}, []string{"romfs/b/c/d"}},
+		{"another case", []string{"romfs/DATA/A.bin", "aaaa"}, map[bool][]string{true: {"romfs/DATA/A.bin"}}[folds]},
 	} {
 		dlc := made(nup.KindAddon, secondDlc, test.files...)
 		planned, titles, err := planMerged(context.Background(), []nup.PackedPackage{base, other, dlc}, func(int64, int64) {})
@@ -416,22 +432,33 @@ func TestMergeClashes(t *testing.T) {
 			t.Errorf("%s: %v", test.name, err)
 			continue
 		}
-		last := titles[2]
-		if last.clash != test.clash || last.folder != map[bool]string{true: "base", false: "dlc/0100000000ab1002/0/base"}[test.clash == ""] {
+		if last := titles[2]; !slices.Equal(last.apart, test.apart) || last.folder != "base" {
 			t.Errorf("%s: %+v", test.name, last)
 		}
-		// every file of the DLC is in one place, whole: merged or in its folder
-		at := map[string]bool{}
+		// every file is written once: the ones of the game and of the first DLC as they are, and
+		// each one of the DLC merged or apart, with its data
+		want := map[string]string{"base/exefs/main": "code", "base/romfs/data/a.bin": "aaaa", "base/romfs/b": "bb", "base/romfs/data/c.bin": "cccc"}
+		for i := 0; i < len(test.files); i += 2 {
+			folder := "base/"
+			if slices.Contains(test.apart, test.files[i]) {
+				folder = "not_merged/0100000000ab1002/"
+			}
+			want[folder+test.files[i]] = test.files[i+1]
+		}
+		got := map[string]string{}
 		for _, file := range planned {
-			if at[file.path] {
+			if _, twice := got[file.path]; twice {
 				t.Errorf("%s: %s is written twice", test.name, file.path)
 			}
-			at[file.path] = true
-		}
-		for i := 0; i < len(test.files); i += 2 {
-			if !at[last.folder+"/"+test.files[i]] {
-				t.Errorf("%s: %s is not written", test.name, test.files[i])
+			opened, err := file.file.Open()
+			if err != nil {
+				t.Fatal(err)
 			}
+			data, _ := io.ReadAll(opened)
+			got[file.path] = string(data)
+		}
+		if !maps.Equal(got, want) {
+			t.Errorf("%s: written %v, not %v", test.name, got, want)
 		}
 	}
 	// a DLC that holds the same name twice fails as it does in its own folder
@@ -453,20 +480,25 @@ func TestMergeClashes(t *testing.T) {
 }
 
 // What Combine makes of the folder: with parts left out a NUP of the ones there; merged, one title
-// with everything, which is what the window warns about.
+// with everything, which is what the window warns about, and never a DLC of the files apart alone.
 func TestCombineOfAChoice(t *testing.T) {
 	needsCgo(t)
 	folder := t.TempDir()
 	game, dlc := madeUpGame(t, folder)
+	clashes := testgame.BuildDlcOf(t, folder, secondDlc, testgame.File{Path: "data/second.bin", Data: []byte("second")}, testgame.File{Path: "readme.txt", Data: []byte("MADE UP")})
 	for want, parts := range map[string]ExtractParts{
 		"BASE v0, DLC v131072":    {NoUpdate: true},
 		"UPD v65536, DLC v131072": {NoGame: true},
 		"DLC v131072":             {NoGame: true, NoUpdate: true},
 		"BASE v0":                 {Merged: true},
 	} {
+		files := []string{game.Base.Path, game.Update.Path, dlc.Path}
+		if parts.Merged {
+			files = append(files, clashes.Path)
+		}
 		to := t.TempDir()
 		out := &testkit.Results{}
-		if failed := RunJobs(context.Background(), Options{Extract: true, ExtractParts: parts, Files: []string{game.Base.Path, game.Update.Path, dlc.Path}, Output: to}, out); failed != 0 {
+		if failed := RunJobs(context.Background(), Options{Extract: true, ExtractParts: parts, Files: files, Output: to}, out); failed != 0 {
 			t.Fatalf("%d failed: %v", failed, out.Results)
 		}
 		dump := out.Results[game.Base.Path].Output()
