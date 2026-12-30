@@ -6,6 +6,10 @@
 
 - `{layout}` in the name of the folders of Extract: `Merged` or `Split`. Thanks to Gen0ne for the idea (#189)
 
+### Fixes
+
+- The table of the fields of a template stays inside the panel in a narrow window
+
 ## 1.7.48
 
 ### New

@@ -28,7 +28,8 @@ function fillFields() {
       const tr = document.createElement("tr");
       tr.innerHTML = `<td><code></code><small></small></td><td><span></span><small class="example"></small></td>`;
       tr.querySelector("code").textContent = field;
-      tr.querySelector("td small").textContent = upper;
+      // it may go on below after a "_" (see table.fields wbr)
+      tr.querySelector("td small").innerHTML = upper.replaceAll("_", "_<wbr>");
       tr.querySelector("span").dataset.t = key;
       tr.querySelector(".example").textContent = example;
       table.tBodies[0].append(tr);
