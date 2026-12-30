@@ -380,6 +380,7 @@ table.fields th { text-align: left; font-weight: 600; color: var(--muted); paddi
 table.fields td { vertical-align: top; padding: 5px 8px 5px 0; border-bottom: 1px solid var(--line); line-height: 1.35; }
 table.fields tr:last-child td { border-bottom: 0; }
 table.fields td:first-child { white-space: nowrap; }
+table.fields wbr { display: none; } /* a name goes on below only where the panel is narrow */
 table.fields code { font: 12px "Cascadia Mono", Consolas, monospace; color: var(--text); }
 table.fields small { display: block; font: 12px "Cascadia Mono", Consolas, monospace; color: var(--muted); margin-top: 1px; }
 select, input[type=text] { flex: 1; min-width: 0; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
@@ -715,6 +716,8 @@ table.grid tr.waiting { filter: brightness(.6) saturate(.7); }
 sentence under the title gives its room to the list */
 @media (max-width: 1200px) {
   aside { width: 280px; padding: 16px; }
+  table.fields td:first-child { white-space: normal; }
+  table.fields wbr { display: inline; }
   button.primary.big { min-width: 130px; padding: 10px 20px; }
   .actions, .toolbar { padding-left: 16px; padding-right: 16px; }
   #drop { margin: 10px 16px; }

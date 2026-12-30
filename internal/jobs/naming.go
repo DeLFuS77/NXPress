@@ -52,6 +52,8 @@ type GameTitle struct {
 	Icon string `json:"icon,omitempty"`
 	// it has NCA files not signed by Nintendo, for {modified}: told only when a rename asks
 	Modified bool `json:"modified,omitempty"`
+	// of a folder of Extract: Split or Merged, for {layout}
+	Layout string `json:"-"`
 	// of a dump folder: the icon its control data has, as a data URL (Combine shows it)
 	ControlIcon string `json:"controlIcon,omitempty"`
 	// the experimental formats of NXPress its NCZ files are in (NCZSECT2, NCZSECT3), which only
@@ -287,7 +289,8 @@ var emptyPairs = regexp.MustCompile(`\(\s*\)|\[\s*\]|<\s*>|\{\s*\}`)
 // of the game as No-Intro writes them, En,Ja,Fr) and {region} {REGION} (the region they tell, as
 // No-Intro names it: World, Japan, Korea, China or Asia), both empty for a file without the
 // control data of its game, as a DLC, and {modified} {MODIFIED} (Modified for a file with NCA
-// files not signed by Nintendo, as Switch Library Manager Web writes it, empty else; #178). {DLC_NAME}, which Switch Library Manager takes from its
+// files not signed by Nintendo, as Switch Library Manager Web writes it, empty else; #178).
+// {layout} is of the folders of Extract: Split or Merged (#189), empty else. {DLC_NAME}, which Switch Library Manager takes from its
 // database of titles, is left empty, as brackets left with nothing, and a field it does not know
 // is left out (#119). Its extension is kept, and it fits the 255 bytes
 // of a file name.
@@ -305,7 +308,7 @@ func NewName(path string, title GameTitle, template string) string {
 		fields := []string{
 			"{name}", name, "{id}", title.TitleID, "{version}", fmt.Sprint(max(title.Latest, title.Version)), "{version_txt}", title.VersionTxt,
 			"{type}", title.Type, "{titles}", fmt.Sprint(title.Titles), "{contents}", switchfs.PackageContents(title.Bases, title.Updates, title.Dlcs),
-			"{size_gb}", sizeGB, "{size_mb}", sizeMB, "{experimental}", title.Format,
+			"{size_gb}", sizeGB, "{size_mb}", sizeMB, "{experimental}", title.Format, "{layout}", title.Layout,
 			"{language}", languageCodes(title.Languages), "{region}", regionOf(title.Languages), "{modified}", "", "{dlc_number}", "",
 		}
 		if title.Modified {
@@ -322,7 +325,7 @@ func NewName(path string, title GameTitle, template string) string {
 				upper = strings.ToUpper(fields[i])
 			}
 			// Switch Library Manager has no fields for these
-			if upper != "{TITLES}" && upper != "{EXPERIMENTAL}" {
+			if upper != "{TITLES}" && upper != "{EXPERIMENTAL}" && upper != "{LAYOUT}" {
 				fields = append(fields, upper, fields[i+1])
 			}
 		}

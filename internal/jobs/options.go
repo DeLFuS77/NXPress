@@ -936,6 +936,8 @@ Usage: nxpress [options] file or folder...
                       with the name of one there and other data goes apart, in not_merged,
                       and the info.txt lists it. --nup cannot tell the game, its update and
                       its DLC apart again in that folder, and leaves not_merged out
+                      With --extract, {layout} in --pack-name writes Merged, or Split without
+                      this option, as in "{name} [{id}][v{version}] ({contents}) [{layout}]"
 
 Multi-title files (SuperNSP) compress like any other file. --long, the long distance
 mode of nsz, is the default. Its options --keep, --fix-padding, --alwaysParseCnmt,

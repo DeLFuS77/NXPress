@@ -77,6 +77,12 @@ want("the update alone, of a game without it", pills({ ...game, update: 0 }), [f
 tick(false, false, true);
 want("the DLC alone, pills", pills(), [true, ["-game", "-update v65536", "2 of 3 DLC *"]]);
 want("the DLC alone, of a game without them", pills({ ...game, dlcs: 0, dlcIds: [] }), [false, ["-game", "-update v65536"]]);
+// {layout} is told in the fields of Extract, and not in the ones of a file or a pack
+vm.runInContext(part("const templateFields = [", "function fillFields(") + "this.fieldsOf = fieldsOf;", context);
+const named = forExtract => context.fieldsOf(forExtract).map(([field]) => field);
+want("the fields of Extract", named(true).filter(field => !named(false).includes(field)), ["{layout}"]);
+want("the fields of a file", named(false).filter(field => !named(true).includes(field)), []);
+want("the example of the layout", [context.fieldsOf(true).find(([field]) => field === "{layout}")].map(row => [row[3], typeof en[row[2]]]), [["Merged \u00b7 Split", "string"]]);
 // a game without DLC, alone in the list, whichever empty list it comes with
 for (const dlcIds of [[], null]) {
   state.extractGames = [{ ...game, dlcs: 0, dlcIds }];

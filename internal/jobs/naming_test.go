@@ -122,6 +122,19 @@ func TestExperimentalField(t *testing.T) {
 	}
 }
 
+// {layout} is of the folders of Extract alone (#189): a file, or a pack, has none, and the brackets
+// left empty go away.
+func TestLayoutField(t *testing.T) {
+	title := GameTitle{Name: "Game", TitleID: "0100000000010000", Type: "BASE", Titles: 1}
+	if got := NewName("a.nsp", title, "{name} [{layout}]"); got != "Game.nsp" {
+		t.Errorf("a file: %q", got)
+	}
+	title.Layout = "Merged"
+	if got := NewName("a", title, "{name} [{layout}]"); got != "Game [Merged]" {
+		t.Errorf("a folder: %q", got)
+	}
+}
+
 // The languages of a game as No-Intro writes them, and the region they tell (#119); both are
 // empty for a file without the control data of its game, and leave no brackets.
 func TestNewNameLanguageAndRegion(t *testing.T) {
