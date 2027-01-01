@@ -267,7 +267,7 @@ func (a *App) CancelUpdate() {
 
 // discordInvite is the invite to the Discord server NXPress shares with Switch Library Manager
 // Web (#86): it does not expire.
-const discordInvite = "https://discord.gg/acQVZSEBR"
+const discordInvite = "https://discord.gg/R33zgrfTHW"
 
 // OpenURL opens a page in the browser of the system: the ones of NXPress on GitHub, or its
 // Discord server, and no other.
