@@ -20,13 +20,13 @@ func TestPageOfNXPress(t *testing.T) {
 	for url, want := range map[string]bool{
 		"https://github.com/DeLFuS77/NXPress":                    true,
 		"https://github.com/DeLFuS77/NXPress/releases/tag/1.7.4": true,
-		"https://discord.gg/acQVZSEBR":                           true,
+		"https://discord.gg/R33zgrfTHW":                           true,
 		"https://discord.gg/another":                             false,
 		"https://github.com/DeLFuS77/NXPress.evil.example":       false,
 		"https://github.com/DeLFuS77/NXPressCopy":                false,
 		"http://github.com/DeLFuS77/NXPress":                     false,
 		"file:///C:/Windows/System32/calc.exe":                   false,
-		"https://discord.gg/acQVZSEBR/../../evil.example":        false,
+		"https://discord.gg/R33zgrfTHW/../../evil.example":        false,
 		"": false,
 	} {
 		if got := pageOfNXPress(url); got != want {

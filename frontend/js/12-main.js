@@ -239,7 +239,7 @@ async function main() {
   });
   $("worklog-export").onclick = event => exportMenu(event.currentTarget, exportLog);
   // the server NXPress shares with Switch Library Manager Web (#86): its invite does not expire
-  $("discord-link").onclick = () => app().OpenURL("https://discord.gg/acQVZSEBR");
+  $("discord-link").onclick = () => app().OpenURL("https://discord.gg/R33zgrfTHW");
   $("license-link").onclick = () => app().OpenURL(repository + "/blob/main/LICENSE");
   $("code-link").onclick = () => app().OpenURL(repository);
   $("space-cancel").onclick = () => $("space-dialog").close();
